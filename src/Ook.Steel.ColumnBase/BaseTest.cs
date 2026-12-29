@@ -1,0 +1,123 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using Autodesk.Revit.DB;
+using Autodesk.Revit.DB.Structure;
+using Autodesk.Revit.UI;
+using Ook.Steel.Core;
+using Ook.Steel.Core.Geometry;
+using Ook.Steel.Core.Storage;
+
+namespace Ook.Steel.ColumnBase
+{
+    /// <summary>Developer command "BaseTest [codes=B1,V6] [size=100,200] [min=10] [samples]": columns of the sections in the active test model are drawn on slabs far
+    /// from the model, every base is built with its automatic sizes, checked, rebuilt with its options, deleted, and the column must be as before. Everything is
+    /// rolled back; with "samples" one base of every type and section shape stays in the model.</summary>
+    static class BaseTest
+    {
+        public static void Run(UIApplication ui, string arg)
+        {
+            var doc = ui.ActiveUIDocument.Document; string Opt(string k) => arg.Split(' ').Where(x => x.StartsWith(k + "=", StringComparison.Ordinal)).Select(x => x.Substring(k.Length + 1)).FirstOrDefault();
+            var codes = Opt("codes")?.Split(',').ToList() ?? BaseRules.Codes.ToList(); var sizes = (Opt("size") ?? "100,140,200,300,400").Split(',').Select(double.Parse).ToList(); double limit = double.TryParse(Opt("min"), out var lm) ? lm : 12; bool keep = arg.Contains("samples");
+            string stop = Path.Combine(Path.GetDirectoryName(Log.PathName), "ook-stop.txt"); if (File.Exists(stop)) File.Delete(stop);
+            var time = Stopwatch.StartNew(); bool quiet = Flow.Quiet; Flow.Quiet = true; int ok = 0, bad = 0, n = 0; var refused = new Dictionary<string, int>(); var shown = new HashSet<string>();
+            void Say(string s) => Log.Write("BASETEST " + s); void Bad(string s) { bad++; Log.Write("BAD BaseTest " + s); }
+            Say(arg + " start");
+            using (new Unattended(ui))
+            using (var all = new TransactionGroup(doc, "Ook base test"))
+                try
+                {
+                    all.Start(); var level = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().OrderBy(l => Math.Abs(l.Elevation)).First(); var floor = Slab(doc);
+                    foreach (var sym in Sections(doc, sizes))
+                    {
+                        if (time.Elapsed.TotalMinutes > limit || File.Exists(stop)) { Say("NOT DONE: " + sym.Name); break; }
+                        foreach (var code in codes)
+                        {
+                            string name = $"{code} {sym.FamilyName} {sym.Name}"; var tg = keep ? null : new TransactionGroup(doc, "one base");
+                            try
+                            {
+                                tg?.Start(); var at = new XYZ(U.Ft((keep ? 60000 : 200000) + 3000 * (n % 13)), U.Ft((keep ? 60000 : 200000) + 3000 * (n / 13)), level.Elevation); double turn = keep ? 0 : n % 3 * 35;
+                                FamilyInstance col; double low = code == "V6" ? 1000 : 0, half;
+                                using (var t = new Transaction(doc, "test column"))
+                                {
+                                    SelfTest.Quiet(t); t.Start(); if (!sym.IsActive) sym.Activate();
+                                    col = doc.Create.NewFamilyInstance(at, sym, level, StructuralType.Column); col.get_Parameter(BuiltInParameter.FAMILY_TOP_LEVEL_PARAM)?.Set(level.Id); col.get_Parameter(BuiltInParameter.FAMILY_TOP_LEVEL_OFFSET_PARAM)?.Set(U.Ft(1500)); col.get_Parameter(BuiltInParameter.FAMILY_BASE_LEVEL_OFFSET_PARAM)?.Set(U.Ft(-low));
+                                    if (turn > 0) ElementTransformUtils.RotateElement(doc, col.Id, Line.CreateBound(at, at + XYZ.BasisZ), turn * Math.PI / 180); doc.Regenerate();
+                                    var bb = col.get_BoundingBox(null); var mid = (bb.Min + bb.Max) / 2; half = 0;
+                                    if (code == "V6") try { var c0 = BaseCtx.Of(doc, new List<Element> { col }, code); half = U.Ft(c0.C.H / 2 + 30); mid = new XYZ(c0.O.X, c0.O.Y, 0) + c0.X * (half + U.Ft(700)); Floor(doc, floor, level, mid, c0.X); } catch (OokException) { }
+                                    else Floor(doc, floor, level, mid, XYZ.BasisX);
+                                    if (t.Commit() != TransactionStatus.Committed) throw new OokException("Test column not placed.");
+                                }
+                                n++; One(doc, code, col, name, keep, shown);
+                                if (keep) tg = null; else tg.RollBack();
+                            }
+                            catch (Refused ex) { string k = code + ": " + ex.Message; refused[k] = refused.TryGetValue(k, out var q) ? q + 1 : 1; if (keep) Drop(); }
+                            catch (Exception ex) { if (!(ex is OokException)) Log.Write(ex.ToString()); Bad(name + ": " + ex.Message); }
+                            finally { if (tg != null && tg.HasStarted() && !tg.HasEnded()) tg.RollBack(); tg?.Dispose(); Flow.Warnings.Clear(); }
+                            void Drop() { }
+                        }
+                    }
+                    if (keep) all.Assimilate();
+                }
+                catch (Exception ex) { Log.Write(ex.ToString()); Bad("broken: " + ex.Message); }
+                finally { if (all.HasStarted() && !all.HasEnded()) all.RollBack(); Flow.Quiet = quiet; Flow.Warnings.Clear(); }
+            foreach (var kv in refused) Say($"not suitable ×{kv.Value}: {kv.Key}");
+            Say($"done: {ok} good, {bad} bad, {n} tried, {time.Elapsed.TotalMinutes:0.0} min");
+
+            void One(Document d, string code, FamilyInstance col, string name, bool stay, HashSet<string> kinds)
+            {
+                var type = (BaseNode)Registry.Types[BaseNode.Prefix + code]; var m = new List<Element> { col }; BaseCtx c; try { c = (BaseCtx)type.Analyze(d, m); } catch (OokException ex) { throw new Refused(ex.Message); }
+                if (stay && !kinds.Add(code + c.C.S)) throw new Refused("shown already");
+                double was = ColumnBottom.Level(col), vol = Volume(col); double? top = c.Concrete?.get_BoundingBox(null)?.Max.Z; var errs = new List<string>(); if (c.Concrete == null) errs.Add("the slab was not found");
+                var p = AutoSize.Defaults(type, d, c); var weak = type.Evaluate(c, p).Where(k => k.Level >= Severity.Warning).Select(k => k.Text).ToList(); Flow.Warnings.Clear();
+                var rec = Flow.Run(d, type, m, p, null, type.Title); errs.AddRange(SelfTest.Verify(d, rec, "build")); Place("build"); string notes = string.Join(" ¦ ", Flow.Warnings.Distinct());
+                if (!stay)
+                {
+                    // analysed again as Edit does it: the concrete and the old lower end are found although the column is shorter
+                    var c2 = (BaseCtx)type.Analyze(d, m); if (Math.Abs(U.Mm(c2.O.Z - c.O.Z)) > 0.1 || Math.Abs(c2.Now - c.Now) > 0.1) errs.Add($"after the build another level is read: {U.F(U.Mm(c2.O.Z - c.O.Z))}, {U.F(c2.Now)} / {U.F(c.Now)}");
+                    if (BaseRules.Fields(code, c).Any(f => f.Key == "key"))
+                    {
+                        var q = new ParamSet(rec.Params); q.Set("key", true); q.Set("cage", true); q.Set("cg2", true); type.Evaluate(c, q); rec = Flow.Run(d, type, m, q, rec, type.Title); errs.AddRange(SelfTest.Verify(d, rec, "with key and cage")); Place("rebuild");
+                    }
+                    if (Check.Blocking(type.Evaluate((BaseCtx)type.Analyze(d, m), rec.Params), rec.Params) is Check e) errs.Add("check after the build: " + e.Text);
+                    var parts = rec.Parts.ToList(); using (var t = new Transaction(d, "delete")) { SelfTest.Quiet(t); t.Start(); type.Restore(d, rec); Flow.DeleteParts(d, rec); if (t.Commit() != TransactionStatus.Committed) errs.Add("not deleted"); }
+                    if (parts.Any(i => d.GetElement(i) != null)) errs.Add("parts left after deleting"); if (Math.Abs(U.Mm(ColumnBottom.Level(col) - was)) > 0.05 || Math.Abs(Volume(col) - vol) > 1e-6) errs.Add("the column is not as before");
+                }
+                string info = weak.Count > 0 ? " | auto sizes: " + string.Join(" | ", weak) : ""; if (notes != "") info += " | notes: " + notes;
+                if (errs.Count > 0) Bad(name + ": " + string.Join(" | ", errs.Distinct().Take(8)) + info); else { ok++; Say("OK " + name + info); }
+
+                void Place(string stage)
+                {
+                    var l = BaseRules.Of(code, c, rec.Params).Make(); if (l.Bottom is double z && Math.Abs(U.Mm(ColumnBottom.Level(col) - c.O.Z) - z) > 0.5) errs.Add(stage + ": lower end at the wrong level");
+                    if (top is double old && Math.Abs(U.Mm(c.Concrete.get_BoundingBox(null).Max.Z - old)) > 0.1) errs.Add(stage + ": the concrete has moved");
+                    if (Volume(col) > vol + 1e-6) errs.Add(stage + ": the column has grown");
+                }
+            }
+        }
+        sealed class Refused : OokException { public Refused(string m) : base(m) { } }
+        static double Volume(Element e) => GeoUtil.Solids(e).Sum(s => s.Volume);
+
+        static ElementId Slab(Document doc) => new FilteredElementCollector(doc).OfClass(typeof(FloorType)).Cast<FloorType>().Where(t => t.Category != null && Ids.Value(t.Category.Id) == (long)BuiltInCategory.OST_Floors && t.GetCompoundStructure() != null)
+            .OrderBy(t => Math.Abs(U.Mm(t.GetCompoundStructure().GetWidth()) - 300)).First().Id;
+        static void Floor(Document doc, ElementId type, Level level, XYZ mid, XYZ x)
+        {
+            double r = U.Ft(700); var y = XYZ.BasisZ.CrossProduct(x); var m = new XYZ(mid.X, mid.Y, level.Elevation); var q = new[] { m - x * r - y * r, m + x * r - y * r, m + x * r + y * r, m - x * r + y * r }; var loop = new CurveLoop();
+            for (int i = 0; i < 4; i++) loop.Append(Line.CreateBound(q[i], q[(i + 1) % 4])); Autodesk.Revit.DB.Floor.Create(doc, new List<CurveLoop> { loop }, type, level.Id); doc.Regenerate();
+        }
+
+        /// <summary>Of every steel column family in the project the types nearest to these sizes.</summary>
+        static List<FamilySymbol> Sections(Document doc, List<double> sizes)
+        {
+            double Size(FamilySymbol s) { var m = System.Text.RegularExpressions.Regex.Match(s.Name, @"\d+([.,]\d+)?"); double v = m.Success ? double.Parse(m.Value.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture) : 0; return v < 41 ? v * 10 : v; }
+            var res = new List<FamilySymbol>();
+            foreach (var f in new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).OfCategory(BuiltInCategory.OST_StructuralColumns).Cast<FamilySymbol>().GroupBy(s => s.Family.Id))
+            {
+                var mat = f.First().Family.StructuralMaterialType; if (mat == StructuralMaterialType.Concrete || mat == StructuralMaterialType.PrecastConcrete || mat == StructuralMaterialType.Wood) continue;
+                res.AddRange(sizes.Select(z => f.OrderBy(s => Math.Abs(Size(s) - z)).First()).GroupBy(s => s.Id).Select(g => g.First()));
+            }
+            return res;
+        }
+    }
+}

@@ -96,7 +96,7 @@ namespace Ook.Steel.ColumnBase
             p["tp"] = U.F(tp); double tr = Math.Max(c.Tw, h <= 150 ? 10 : h <= 300 ? 12 : 15); p["tr"] = Plate(tr); tr = p.D("tr");
             int kf = (int)Detailing.DefaultLeg(HasBase(code) || code == "V1" ? tp : 10, c.Thin), kr = (int)Detailing.DefaultLeg(tr, tp);
             p.Set("welds", welded); p.Set("kf", kf); p.Set("kfr", kr); p["weldAt"] = PostOnly(code) && code != "V5" ? "Site" : "Shop";
-            double near = C5(w + kf + 5), six = 6 * d, H = c.H, B = c.S == Shape.O ? c.H : c.B, lap = Math.Max(20, C5(kf + 10));
+            double near = C5(w + kf + 5), six = C5(6 * d), H = c.H, B = c.S == Shape.O ? c.H : c.B, lap = Math.Max(20, C5(kf + 10));
             double nearRib = C5(tr / 2 + kr + w + 3);
             p.Set("ex", edge); p.Set("ey", edge); p.Set("ox", lap); p.Set("oy", lap); p.Set("shx", 0); p.Set("shy", 0);
             void Cover() { double bl = Size(code, b, p, true), bw = Size(code, b, p, false); p.Set("ex", Math.Max(edge, edge + C5((H + 2 * lap - bl) / 2))); p.Set("ey", Math.Max(edge, edge + C5((B + 2 * lap - bw) / 2))); }
@@ -104,14 +104,14 @@ namespace Ook.Steel.ColumnBase
             {
                 case "B1":
                     if (c.S == Shape.I) { p.Set("ay", Math.Max(six, C5(c.Tw + 2 * (kf + w + 3)))); p.Set("oy", Math.Max(lap, C5(p.D("ay") / 2 + edge - B / 2))); }
-                    else { p.Set("ax", H + 2 * near); if (c.S != Shape.O && B < 2 * edge) p.Set("oy", Math.Max(lap, C5(edge - B / 2))); }
+                    else { p.Set("ax", C5(H + 2 * near)); if (c.S != Shape.O && B < 2 * edge) p.Set("oy", Math.Max(lap, C5(edge - B / 2))); }
                     break;
                 case "B2":
                     p.Set("ax", Math.Max(80, Math.Floor((H - 2 * c.Tf - 2 * (kf + w + 3)) / 10) * 10)); p.Set("ay", Math.Max(six, C5(c.Tw + 2 * (kf + w + 3)))); p.Set("oy", Math.Max(lap, C5(p.D("ay") / 2 + edge - B / 2)));
                     break;
                 case "B3":
                     if (c.S == Shape.O) { double s = Math.Max(six, C5((H + 2 * near) / Math.Sqrt(2))); p.Set("ax", s); p.Set("ay", s); }
-                    else { p.Set("ax", Math.Max(six, H + 2 * near)); p.Set("ay", Math.Max(six, U.Ceil5(0.6 * B))); }
+                    else { p.Set("ax", Math.Max(six, C5(H + 2 * near))); p.Set("ay", Math.Max(six, U.Ceil5(0.6 * B))); }
                     Cover(); break;
                 case "B4": case "B5":
                     p.Set("nr", H > 500 && B >= 280 ? 3 : 2); p.Set("n8", (c.S == Shape.O || c.S == Shape.Q) && H > 250);
@@ -122,14 +122,14 @@ namespace Ook.Steel.ColumnBase
                     }
                     else
                     {
-                        p.Set("ax", H + 2 * near); double row = Math.Max(six, code == "B5" ? 2 * nearRib : 0);
-                        if (c.S == Shape.Q) { p.Set("ay", B + 2 * near); p.Set("ap", row); if (code == "B5" && p.B("n8")) p.Set("ax", Math.Max(H + 2 * near, C5(row + 2 * a.End + 10))); if (code == "B4" && p.B("n8") && p.D("ax") / 2 < six) p.Set("n8", false); }
+                        p.Set("ax", C5(H + 2 * near)); double row = Math.Max(six, code == "B5" ? 2 * nearRib : 0);
+                        if (c.S == Shape.Q) { p.Set("ay", C5(B + 2 * near)); p.Set("ap", row); if (code == "B5" && p.B("n8")) p.Set("ax", Math.Max(H + 2 * near, C5(row + 2 * a.End + 10))); if (code == "B4" && p.B("n8") && p.D("ax") / 2 < six) p.Set("n8", false); }
                         else p.Set("ay", Math.Max((p.I("nr") - 1) * row, C5(0.6 * B)));
                     }
                     p.Set("hr", Math.Max(120, U.Ceil5(h * 0.6) > 300 ? 300 : Math.Ceiling(h * 0.6 / 10) * 10)); Cover(); break;
                 case "B6":
                     p["tv"] = Plate(Math.Max(10, h <= 300 ? 12 : 16)); p.Set("hv", Math.Max(200, Math.Min(400, Math.Ceiling(h * 0.8 / 10) * 10))); p.Set("hr", Math.Max(120, Math.Round(p.D("hv") * 0.6 / 10) * 10));
-                    kr = (int)Math.Min(Detailing.DefaultLeg(p.D("tv"), tp), Math.Max(5, Math.Floor(1.2 * (c.Open ? c.TfTip : c.Wall)))); p.Set("kfr", kr); p.Set("rx", C5(tr / 2 + kr + w + 3)); p.Set("ax", H + 2 * near); p.Set("ay", Math.Ceiling(B + 2 * p.D("tv") + 2 * C5(kr + w + 5))); Cover(); break;
+                    kr = (int)Math.Min(Detailing.DefaultLeg(p.D("tv"), tp), Math.Max(5, Math.Floor(1.2 * (c.Open ? c.TfTip : c.Wall)))); p.Set("kfr", kr); p.Set("rx", C5(tr / 2 + kr + w + 3)); p.Set("ax", C5(H + 2 * near)); p.Set("ay", Math.Ceiling(B + 2 * p.D("tv") + 2 * C5(kr + w + 5))); Cover(); break;
                 case "B7":
                     p["tch"] = Plate(Math.Max(20, 0.8 * d)); p.Set("hr", Math.Max(150, Math.Min(300, 8 * d))); p.Set("rx", C5(Math.Max(w - 5, d / 2.0 + 15))); p.Set("ax", H + 2 * C5(w + Math.Max(kf, kr) + 8));
                     bool two = c.S == Shape.I && six / 2 + p.D("rx") + tr + kr <= B / 2; p.Set("nc", two ? 2 : 1); p.Set("ay", six); p.Set("ey", 0);
@@ -154,8 +154,8 @@ namespace Ook.Steel.ColumnBase
                     p.Set("ga", C5(Math.Max(s.T + s.R + w + 1, 0.55 * s.B))); p.Set("zb", Math.Max(C5(gap + 1.5 * d0), Math.Ceiling(s.T + s.R + nut + 1)));
                     if (code == "V6")
                     {
-                        p.Set("ge", 25); double conc = AnchorRules.Edge(kind, d, hef); p.Set("ga", 25 + C5(conc)); p.Set("rows", c.S == Shape.U ? 2 : 1); p.Set("zb", C5(Math.Max(s.T + s.R + nut + 1, 45)));
-                        if (c.S == Shape.Q) { s = AngleDims.Parse("L100x10"); p["angle"] = s.Name; p.Set("ea", Math.Max(40, edge)); p.Set("gt", 55); p.Set("la", C5(c.D - 5 + 25 + conc + p.D("ea"))); p.Set("zb", 50); p.Set("pb", C5(3 * d0)); p.Set("nb", 1); }
+                        double ge = GapNow(b, b.Side0) ?? 25, conc = AnchorRules.Edge(kind, d, hef); p.Set("ge", ge); p.Set("ga", C5(ge + conc)); p.Set("rows", c.S == Shape.U ? 2 : 1); p.Set("zb", C5(Math.Max(s.T + s.R + nut + 1, 45)));
+                        if (c.S == Shape.Q) { s = AngleDims.Parse("L100x10"); p["angle"] = s.Name; p.Set("ea", Math.Max(40, edge)); p.Set("gt", 55); p.Set("la", C5(c.D - 5 + ge + conc + p.D("ea"))); p.Set("zb", 50); p.Set("pb", C5(3 * d0)); p.Set("nb", 1); }
                     }
                 }
                 else
@@ -167,6 +167,12 @@ namespace Ook.Steel.ColumnBase
                     p.Set("kf", kr);
                 }
             }
+            // plates in whole 5 mm
+            if (HasBase(code) || code == "V1")
+            {
+                var (mx, my) = Builder.Modes(code, c.S); bool circle = new Builder(code, c, p).Circle; double pl = Size(code, b, p, true), pw = Size(code, b, p, false);
+                string kl = mx == 'A' ? "ex" : "ox", kw5 = my == 'A' ? "ey" : "oy"; p.Set(kl, Math.Round(p.D(kl) + (C5(pl - 0.01) - pl) / 2, 3)); if (!circle) p.Set(kw5, Math.Round(p.D(kw5) + (C5(pw - 0.01) - pw) / 2, 3));
+            }
             var ly = new Builder(code, c, With(p, "hef", hef)).Make(); double near2 = Spacing(ly); if (cast && near2 < 8 * d - 1e-6) hef = Math.Max(hef, 20 * d);
             p.Set("hef", hef);
             // grout and options
@@ -174,6 +180,8 @@ namespace Ook.Steel.ColumnBase
             double kw = Math.Max(80, Math.Min(160, Math.Round(h * 0.4 / 10) * 10)); p.Set("keyw", kw); p.Set("keyh", p.D("gth") + 100); p["keyt"] = "12"; if (Angled(code)) p["face"] = b.Side0 ?? b.Sides[0];
             Evaluate(code, b, p); return p;
         }
+        /// <summary>V6: gap between the face of the post and the edge of the slab in the model; null: no slab found.</summary>
+        static double? GapNow(BaseData b, string side) => double.IsNaN(b.SlabEdge) || side == null ? (double?)null : Math.Round(b.SlabEdge - (Math.Abs(b.YawOf(side) % 180) < 1 ? b.C.H : b.C.B) / 2, 1);
         static double Wide(string code, Sec c) => code == "V3" ? c.B : c.H;
         static ParamSet With(ParamSet p, string k, double v) { var q = new ParamSet(p); q.Set(k, v); return q; }
         static double Size(string code, BaseData b, ParamSet p, bool length) { var x = new Builder(code, b.C, p); return length ? x.PlateL : x.PlateW; }
@@ -256,7 +264,7 @@ namespace Ook.Steel.ColumnBase
             Check Rule(bool ok, Severity s, string t) { var k = Check.Rule(ok, s, t); L.Add(k); return k; }
             p["info_members"] = b.Name; if (plate || code == "V1") { p.Set("bl", Math.Round(x.PlateL, 2)); p.Set("bw", Math.Round(x.PlateW, 2)); }
             if (l.Anchors.Count > 0) { var k = l.Anchors[0]; p["info_anc"] = $"{l.Anchors.Count} × M{d}, L = {U.F(Math.Round(k.Above + k.Below))}"; }
-            p["info_conc"] = b.Slab == null ? "Not found in the model" : $"{U.F(Math.Round(b.Slab[1] - b.Slab[0]))} × {U.F(Math.Round(b.Slab[3] - b.Slab[2]))} × {U.F(Math.Round(b.SlabT))}";
+            p["info_conc"] = code == "V6" && b.SlabT > 0 ? "t = " + U.F(Math.Round(b.SlabT)) : b.Slab == null ? "Not found in the model" : $"{U.F(Math.Round(b.Slab[1] - b.Slab[0]))} × {U.F(Math.Round(b.Slab[3] - b.Slab[2]))} × {U.F(Math.Round(b.SlabT))}";
             double cut = l.Bottom.HasValue ? l.Bottom.Value - b.Now : 0; p["info_col"] = (cut < 0 ? "+" : cut > 0.05 ? "-" : "") + U.F(Math.Round(Math.Abs(cut), 1)) + " mm";
             if (cut < -5) Rule(-cut <= Pairs.ReachMm, Severity.Error, $"Column lengthened by {U.F(Math.Round(-cut))} ≤ {U.F(Pairs.ReachMm)}");
             if (cut > 1000) Rule(false, Severity.Error, $"Column shortened by {U.F(Math.Round(cut))} ≤ 1000");
@@ -321,7 +329,11 @@ namespace Ook.Steel.ColumnBase
                     double end = hef + (x.Kind == AnchorKind.Plate ? a.EndT + a.M : 0), cover = b.SlabT - end; Rule(cover >= (x.Drilled ? Math.Max(30, d) : 50) - 1e-6, Severity.Warning, $"Concrete under the anchors {U.F(Math.Round(cover))} ≥ {U.F(x.Drilled ? Math.Max(30, d) : 50)}");
                     if (code != "V6") { double ed = l.At.Min(k => new[] { k.x - b.Slab[0], b.Slab[1] - k.x, k.y - b.Slab[2], b.Slab[3] - k.y }.Min()), need = AnchorRules.Edge(x.Kind, d, hef); Rule(ed >= need - 1e-6, Severity.Warning, $"Anchor to the edge of the concrete {U.F(Math.Round(ed))} ≥ {U.F(need)}{AnchorRules.Src}"); }
                 }
-                if (code == "V6") { double ed = (q ? p.D("la") - p.D("ea") - c.D / 2 * 2 + 5 : p.D("ga")) - p.D("ge"), need = AnchorRules.Edge(x.Kind, d, hef); if (q) ed = p.D("la") - p.D("ea") - (Math.Abs(x.Yaw % 180) < 1 ? c.H : c.B) + 5 - p.D("ge") - (p.I("na") - 1) * p.D("ay"); Rule(ed >= need - 1e-6, Severity.Warning, $"Anchor to the edge of the concrete {U.F(ed)} ≥ {U.F(need)}{AnchorRules.Src}"); Rule(p.D("ge") >= 10, Severity.Warning, $"Gap between post and slab {U.F(p.D("ge"))} ≥ 10"); }
+                if (code == "V6") { double ed = (q ? p.D("la") - p.D("ea") - c.D / 2 * 2 + 5 : p.D("ga")) - p.D("ge"), need = AnchorRules.Edge(x.Kind, d, hef); if (q) ed = p.D("la") - p.D("ea") - (Math.Abs(x.Yaw % 180) < 1 ? c.H : c.B) + 5 - p.D("ge") - (p.I("na") - 1) * p.D("ay"); Rule(ed >= need - 1e-6, Severity.Warning, $"Anchor to the edge of the concrete {U.F(ed)} ≥ {U.F(need)}{AnchorRules.Src}"); Rule(p.D("ge") >= 10, Severity.Warning, $"Gap between post and slab {U.F(p.D("ge"))} ≥ 10");
+                    if (p.S("face") == b.Side0 && GapNow(b, b.Side0) is double real) Rule(Math.Abs(real - p.D("ge")) <= 1, Severity.Warning, $"Gap between post and slab as in the model: {U.F(Math.Abs(real - p.D("ge")))} ≤ 1 (there it is {U.F(real)})");
+                    if (b.SlabT > 0) { double left = b.SlabT - hef - (x.Kind == AnchorKind.Plate ? a.EndT + a.M : 0), least = x.Drilled ? Math.Max(30, d) : 50; Rule(left >= least - 1e-6, Severity.Warning, $"Concrete under the anchors {U.F(Math.Round(left))} ≥ {U.F(least)}"); }
+                    if (!double.IsNaN(b.SlabEdge) && b.Now > -20) L.Add(new Check(Severity.Info, "The post ends at the floor: this type is for posts that run down past the edge of the slab"));
+                }
             }
             if (b.Slab != null && plate) { double o = new[] { bp.O.X - b.Slab[0], b.Slab[1] - bp.O.X - bp.L, bp.O.Y - b.Slab[2], b.Slab[3] - bp.O.Y - bp.W }.Min(); Rule(o >= (p.B("grout") ? 10 : 0) - 1e-6, Severity.Warning, $"Base plate inside the edge of the concrete by {U.F(Math.Round(o))} ≥ {(p.B("grout") ? 10 : 0)}"); }
             // ---- grout ----

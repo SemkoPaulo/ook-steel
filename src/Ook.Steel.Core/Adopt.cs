@@ -23,7 +23,7 @@ namespace Ook.Steel.Core
         internal static int All(Document doc)
         {
             if (doc.IsModifiable || doc.IsReadOnly) return 0;
-            var recs = ConnectionStore.All(doc).Where(r => r.Copies.Count > 0 && r.Members.Count > 1 && r.State.ContainsKey(ConnectionStore.IdsKey)).ToList();
+            var recs = ConnectionStore.All(doc).Where(r => r.Copies.Count > 0 && r.Members.Count > 0 && r.State.ContainsKey(ConnectionStore.IdsKey)).ToList();
             if (recs.Count == 0) return 0;
             var made = new List<ConnectionRecord>(); var nodes = new Dictionary<string, string>();
             try
@@ -47,12 +47,12 @@ namespace Ook.Steel.Core
         static void One(Document doc, ConnectionRecord rec, Dictionary<string, string> nodes, List<ConnectionRecord> made)
         {
             var own = rec.Parts.Where(id => !rec.Members.Contains(id)).Select(doc.GetElement).ToList(); var members = rec.Members.Select(doc.GetElement).ToList();
-            if (own.Count == 0 || own.Any(e => !(e is FamilyInstance)) || members.Any(m => m == null)) return;
-            var left = new HashSet<ElementId>(rec.Copies.Where(id => doc.GetElement(id) is FamilyInstance));
+            if (own.Count == 0 || own.Any(e => !(e is FamilyInstance || e is DirectShape)) || !own.Any(e => e is FamilyInstance) || members.Any(m => m == null)) return;
+            var left = new HashSet<ElementId>(rec.Copies.Where(id => doc.GetElement(id) is Element e && (e is FamilyInstance || e is DirectShape)));
             // the part of which there are the fewest leads: every copy of it stands for one copy of the node
-            var lead = own.GroupBy(e => e.GetTypeId()).OrderBy(g => g.Count()).First().First(); var t0 = ((FamilyInstance)lead).GetTransform();
+            var lead = own.Where(e => e is FamilyInstance).GroupBy(e => e.GetTypeId()).OrderBy(g => g.Count()).First().First(); var t0 = ((FamilyInstance)lead).GetTransform();
             var tried = 0;
-            foreach (var id in left.Where(i => doc.GetElement(i).GetTypeId() == lead.GetTypeId()).ToList())
+            foreach (var id in left.Where(i => doc.GetElement(i) is FamilyInstance f && f.GetTypeId() == lead.GetTypeId()).ToList())
             {
                 if (!left.Contains(id) || ++tried > 2000) continue;
                 var x = ((FamilyInstance)doc.GetElement(id)).GetTransform().Multiply(t0.Inverse);
@@ -80,6 +80,12 @@ namespace Ook.Steel.Core
 
         static ElementId Twin(Document doc, Element e, Transform x, IEnumerable<ElementId> among)
         {
+            if (e is DirectShape)   // grout: known by its middle
+            {
+                XYZ Mid(Element g) { var b = g.get_BoundingBox(null); return b == null ? null : (b.Min + b.Max) / 2; }
+                var goal = Mid(e); if (goal == null) return null; goal = x.OfPoint(goal);
+                return among.FirstOrDefault(id => doc.GetElement(id) is DirectShape g && Mid(g) is XYZ q && q.DistanceTo(goal) < U.Ft(5));
+            }
             var t = x.Multiply(((FamilyInstance)e).GetTransform());
             foreach (var id in among)
             {
@@ -122,10 +128,11 @@ namespace Ook.Steel.Core
                 var q = x.OfPoint(new XYZ(r.State.D(a), r.State.D(b), r.State.D(c))); r.State.Set(a, q.X); r.State.Set(b, q.Y); r.State.Set(c, q.Z);
             }
             foreach (var pre in new[] { "", "b2." }) Point(pre + "ex", pre + "ey", pre + "ez");
-            Point("col.x", "col.y", "col.z");
+            Point("col.x", "col.y", "col.z"); Point("bot.x", "bot.y", "bot.z");
             ElementId Of(string s) => long.TryParse(s, out var v) && map.TryGetValue(Ids.Make(v), out var to) ? to : null;
             foreach (var key in r.State.Keys.Where(k => k == "pen" || k.EndsWith(".pen", StringComparison.Ordinal)).ToList())
                 if (Of(r.State[key]) is ElementId pen) r.State[key] = Ids.Value(pen).ToString(CultureInfo.InvariantCulture); else r.State.Remove(key);
+            if (r.State.TryGetValue(Marks.CageKey, out var cage)) r.State[Marks.CageKey] = string.Join(",", ConnectionStore.Split(cage).Where(map.ContainsKey).Select(id => Ids.Value(map[id])));
             r.State.Remove(Neighbours.SharedKey);   // set again by the next check
             if (r.State.TryGetValue(Marks.JointsKey, out var joints))
                 r.State[Marks.JointsKey] = string.Join(";", joints.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(p => string.Join(",", p.Split(',').Select(s => Of(s) is ElementId to ? Ids.Value(to).ToString(CultureInfo.InvariantCulture) : s))));

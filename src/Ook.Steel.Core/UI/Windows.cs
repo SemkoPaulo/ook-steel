@@ -224,10 +224,14 @@ namespace Ook.Steel.Core.UI
             var scroll = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             var root = new DockPanel();
             // filter: all, pinned or rigid; both the filter and the tick start afresh every time, people should see what else there is (Pavel)
-            bool? rigid = null, onTop = null; bool hideUnfit = false;
+            bool? rigid = null, onTop = null; bool hideUnfit = false; int part0 = -1; var filters = new List<ToggleButton>();
+            Registry.TypeGroups split = null; if (cards.Count > 0) Registry.Groups.TryGetValue(Registry.Category(cards[0].t.Kind), out split);
+            if (split != null) part0 = split.First(cards.Where(c => c.group < 2).Select(c => ctxOf?.Invoke(c.t)).FirstOrDefault(x => x != null));
+            bool InPart(IConnectionType t) => split == null || split.Takes(t.Kind, part0);
             void Apply()
             {
-                foreach (var c in cards) c.card.Visibility = (rigid == null || Registry.IsRigid(c.t) == rigid) && (onTop == null || Registry.OnTop.Contains(c.t.Kind) == onTop) ? Visibility.Visible : Visibility.Collapsed;
+                foreach (var f in filters) { var value = (bool?)((object[])f.Tag)[1]; f.Content = Lang.T((string)((object[])f.Tag)[0]) + " (" + cards.Count(c => InPart(c.t) && (value == null || Registry.IsRigid(c.t) == value)) + ")"; }
+                foreach (var c in cards) c.card.Visibility = InPart(c.t) && (rigid == null || Registry.IsRigid(c.t) == rigid) && (onTop == null || Registry.OnTop.Contains(c.t.Kind) == onTop) ? Visibility.Visible : Visibility.Collapsed;
                 foreach (var (part, head, gi) in parts)
                 {
                     int n = cards.Count(c => c.group == gi && c.card.Visibility == Visibility.Visible);
@@ -236,10 +240,22 @@ namespace Ook.Steel.Core.UI
                 }
             }
             var bar = new WrapPanel { Margin = new Thickness(20, 10, 12, 4) };
-            var filters = new List<ToggleButton>();
+            if (split != null)
+            {
+                // columns or posts: above everything else, the section of the picked member decides what is shown first
+                var row = new WrapPanel { Margin = new Thickness(20, 10, 12, 0) }; var tabs = new List<ToggleButton>();
+                row.Children.Add(new TextBlock { Text = Lang.T(split.Ask), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+                for (int i = 0; i < split.Names.Length; i++)
+                {
+                    int me = i; var tb = new ToggleButton { Content = Lang.T(split.Names[i]), FontWeight = FontWeights.SemiBold, IsChecked = i == part0, Padding = new Thickness(16, 4, 16, 4), Margin = new Thickness(0, 0, 4, 0), Focusable = false };
+                    tb.Click += (s, e) => { part0 = me; foreach (var o in tabs) o.IsChecked = o == tb; Apply(); scroll.ScrollToTop(); };
+                    tabs.Add(tb); row.Children.Add(tb);
+                }
+                DockPanel.SetDock(row, Dock.Top); root.Children.Add(row);
+            }
             foreach (var (text, value) in new[] { ("All types", (bool?)null), ("Pinned", false), ("Rigid", true) })
             {
-                var tb = new ToggleButton { Content = Lang.T(text) + " (" + cards.Count(c => value == null || Registry.IsRigid(c.t) == value) + ")", IsChecked = value == null, Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(0, 0, 4, 0), Focusable = false };
+                var tb = new ToggleButton { Tag = new object[] { text, value }, IsChecked = value == null, Padding = new Thickness(12, 3, 12, 3), Margin = new Thickness(0, 0, 4, 0), Focusable = false };
                 tb.Click += (s, e) => { rigid = value; foreach (var o in filters) o.IsChecked = o == tb; Apply(); scroll.ScrollToTop(); };
                 filters.Add(tb); bar.Children.Add(tb);
             }

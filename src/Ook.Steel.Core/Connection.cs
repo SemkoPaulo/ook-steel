@@ -286,11 +286,17 @@ namespace Ook.Steel.Core
         {
             if (Slope == null) return null;
             var (max, slope, up) = Slope(kind, ctx);
+            if (double.IsNaN(max)) return null;   // no beams in this category
             if (max < 0.6) return "Horizontal beams only";
             string s = $"Slope up to {U.F(max)}°";
             if (slope >= 0.5) s += $"; your beam: {U.F(System.Math.Round(slope, 1))}°" + (up == null ? "" : up.Value ? " up from the column" : " down from the column");
             return s;
         }
+        /// <summary>Set by a category (key: the part of the kind before the dot): its types in groups that overlap, chosen at the top of the subtype window (columns
+        /// or posts, Pavel 2026-12-29). Takes: does the group hold this kind; First: the group shown for these members.</summary>
+        public static readonly Dictionary<string, TypeGroups> Groups = new Dictionary<string, TypeGroups>();
+        public sealed class TypeGroups { public string Ask; public string[] Names; public System.Func<string, int, bool> Takes; public System.Func<object, int> First; }
+        public static string Category(string kind) => kind.Split('.')[0];
         public static string Code(string kind) => kind != null && Codes.TryGetValue(kind, out var c) ? c : null;
     }
 }

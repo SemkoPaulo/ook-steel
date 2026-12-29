@@ -84,6 +84,19 @@ static class Program
             if (fail.Count > 0 || moved.Count > 0) { notes++; Console.WriteLine($"{code} {name}: {(moved.Count > 0 ? "auto " + string.Join(", ", moved) : "")} ({clock.ElapsedMilliseconds} ms) {string.Join(" | ", fail.Select(k => k.Level + " " + k.Text))}"); }
             if (verbose) Console.WriteLine($"{code} {name}: " + string.Join("; ", p.Where(k => !k.Key.StartsWith("info_mem")).Select(k => k.Key + "=" + k.Value)));
         }
+        if (args.FirstOrDefault(a => a.EndsWith(".html")) is string html)   // dimension sketches with their numbers
+        {
+            var sb = new System.Text.StringBuilder(); int bad = 0;
+            foreach (var code in BaseRules.Codes.Where(c => only == null || c == only)) foreach (var (name, c) in All.Where(s => sec == null || s.Item1 == sec))
+            {
+                var b = new BaseData { C = c, Name = name }; if (BaseRules.Refuse(code, b) != null) continue; var p = BaseRules.Defaults(code, b); var fields = BaseRules.Fields(code, b); BaseRules.Evaluate(code, b, p);
+                Func<string, string> num = k => fields.FirstOrDefault(f => f.Key == k) is FieldDef f ? f.Shown(p.S(k)) : null; var views = BaseSketches.Of(code, b); var seen = new HashSet<string>(views.SelectMany(v => v.sketch.DimKeys));
+                var none = fields.Where(f => f.Sym != "" && f.Kind != FieldKind.Info && f.Applies(fields, p) && !seen.Contains(f.Key)).Select(f => f.Key).ToList(); var (t, o) = (views.Sum(v => v.sketch.LabelProblems(null, num).touching), views.Sum(v => v.sketch.LabelProblems(null, num).leftOut));
+                if (none.Count + t + o > 0) { bad++; Console.WriteLine($"sketch {code} {name}: not shown {string.Join(",", none)}; labels touching {t}, left out {o}"); }
+                sb.Append($"<div>{code} {name}<br>"); foreach (var (v, sk) in views) sb.Append($"<figure>{sk.ToSvg(500, null, num)}<figcaption>{v}</figcaption></figure>"); sb.Append("</div>");
+            }
+            System.IO.File.WriteAllText(html, sb.ToString()); Console.WriteLine($"{bad} sketches with remarks");
+        }
         Console.WriteLine($"{runs} layouts, {wrong} with geometry faults, {notes} with changed sizes or failed checks"); return wrong;
     }
 }

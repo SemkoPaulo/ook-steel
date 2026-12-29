@@ -526,7 +526,7 @@ namespace Ook.Steel.Core
 
             var cage = new HashSet<ElementId>(ConnectionStore.Split(rec.State.S(CageKey)));
             int nLoose = 0, nSite = 0; var perMark = new Dictionary<string, int>();
-            foreach (var e in parts)
+            foreach (var e in parts.Where(e => !(e is DirectShape)))   // grout is no steel
             {
                 string v;
                 // anchors and their cage go to the concrete work, long before the steel

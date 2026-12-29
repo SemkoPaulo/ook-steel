@@ -8,8 +8,6 @@ using P3 = Ook.Steel.Core.UI.Iso.P3;
 
 namespace Ook.Steel.ColumnBase
 {
-    public enum Shape { I, U, Q, O }
-
     /// <summary>Section of the column in the frame of the base, mm: x along its depth, y across, the middle of its outline at 0. A channel opens toward +y.</summary>
     public class Sec
     {

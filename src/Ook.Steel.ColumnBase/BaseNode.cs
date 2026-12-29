@@ -1,0 +1,109 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Autodesk.Revit.DB;
+using Ook.Steel.Core;
+using Ook.Steel.Core.Families;
+using Ook.Steel.Core.Geometry;
+using Ook.Steel.Core.Storage;
+using Ook.Steel.Core.UI;
+using P3 = Ook.Steel.Core.UI.Iso.P3;
+using Sketch = Ook.Steel.Core.UI.Sketch;
+
+namespace Ook.Steel.ColumnBase
+{
+    /// <summary>All bases B1–B7 and V1–V6: one builder that puts the parts list of BaseLayout into the model.</summary>
+    public class BaseNode : IConnectionType, IDimViews, IMemberViews
+    {
+        public const string Prefix = "ColumnBase.";
+        public readonly string Code;
+        public BaseNode(string code, string title, string description) { Code = code; Title = title; Description = description; }
+
+        public string Kind => Prefix + Code;
+        public string Title { get; }
+        public string Description { get; }
+        public Sketch Preview => BaseCards.Of(Code, Shape.I);
+        public Sketch PreviewFor(object ctx) => BaseCards.Of(Code, (ctx as BaseData)?.C.S ?? Shape.I);
+        public bool ChannelBeams => false;
+        public IList<(string name, Sketch sketch)> DimViews => BaseSketches.Of(Code, null);
+        public IList<(string name, Sketch sketch)> DimViewsFor(object ctx) => BaseSketches.Of(Code, ctx as BaseData);
+        public IList<(string prompt, BuiltInCategory cat)> MemberPrompts => new List<(string, BuiltInCategory)> { ("Click the column or the post", BuiltInCategory.OST_StructuralColumns) };
+
+        public object Analyze(Document doc, IList<Element> members) => BaseCtx.Of(doc, members, Code);
+        public ParamSet Defaults(Document doc, object ctx) => BaseRules.Defaults(Code, (BaseCtx)ctx);
+        public List<FieldDef> Fields(Document doc, object ctx) => BaseRules.Fields(Code, (BaseCtx)ctx);
+        public List<Check> Evaluate(object ctx, ParamSet p) => BaseRules.Evaluate(Code, (BaseCtx)ctx, p);
+
+        static bool Angles(string code) => code == "V2" || code == "V3" || code == "V4" || code == "V6";
+        static AngleSize Size(string name) => AngleFamily.Parse(name) ?? throw new OokException("Unknown angle size: " + name);
+
+        public void Prepare(Document doc, ParamSet p)
+        {
+            FamilyService.PrepareStandard(doc, p.B("welds")); CutterFamily.Ensure(doc);
+            var sizes = new List<AngleSize>(); if (Angles(Code)) sizes.Add(Size(p.S("angle"))); if (p.B("cage")) sizes.Add(Size(p.S("cgl")));
+            if (sizes.Count > 0)
+                using (var t = new Transaction(doc, "Load Ook angle families")) { t.Start(); foreach (var k in sizes.Select(a => (a.Equal, a.En)).Distinct()) AngleFamily.Ensure(doc, k.Equal, k.En); t.Commit(); }
+            var b = new Builder(Code, new Sec(), p); if (Code != "V1") AnchorFamily.Ensure(doc, b.Dia, b.Drilled);
+        }
+
+        public Element Build(Document doc, object ctx, ParamSet p, ConnectionRecord rec)
+        {
+            var c = (BaseCtx)ctx; var b = BaseRules.Of(Code, c, p); var l = b.Make(); var made = new Dictionary<string, Element> { ["col"] = c.Column }; Element main = null; rec.State.Remove(Marks.CageKey);
+            if (l.Plates.Count == 0 && l.Angles.Count == 0 && l.Welds.Count == 0 && l.Rings.Count == 0) throw new OokException("Without welds this base has no parts: switch on \"Build welds\".");
+            if (l.Bottom is double z) ColumnBottom.Set(doc, c, c.O.Z + U.Ft(z), rec);
+            void Keep(Element e, string id = null) { rec.Parts.Add(e.Id); if (id != null) made[id] = e; if (main == null) main = e; }
+            Element Host(string id) => made.TryGetValue(id, out var e) ? e : throw new OokException("Part not built: " + id);
+
+            foreach (var q in l.Plates)
+            {
+                var f = new LocalFrame { O = c.Pt(q.O), U = c.Dir(q.U), V = c.Dir(q.V), N = c.Dir(q.N) }; var inside = c.Pt(q.P(q.L / 2, q.W / 2, 0));
+                // a plate takes a face parallel to it as its host; radial ribs find none and stand on their own reference plane
+                var host = q.Host == null ? null : Host(q.Host); if (host != null && GeoUtil.FaceAt(host, f.N, inside, U.Ft(2000)) == null && GeoUtil.FaceAt(host, -f.N, inside, U.Ft(2000)) == null) host = null;
+                var fi = Place.Plate(doc, host, f, q.L, q.W, q.T, inside).As(q.Role); Keep(fi, q.Id);
+                foreach (var (u, v, cu, cv) in q.Cuts) Place.Chamfer(doc, fi, c.Pt(q.P(u ? q.L : 0, v ? q.W : 0, q.T / 2)), f.U, cu, cv);
+            }
+            var cage = new List<ElementId>(); var level = l.Angles.Count > 0 ? Place.LevelFor(doc, c.Column, c.O) : null;
+            foreach (var a in l.Angles) { var fi = Place.Angle(doc, Size(a.Size), c.Pt(a.Heel), c.Dir(a.Axis), c.Dir(a.DirA), c.Dir(a.DirB), a.Len, level); Keep(fi, a.Id); if (a.Cage) cage.Add(fi.Id); }
+            if (cage.Count > 0) rec.State[Marks.CageKey] = string.Join(",", cage.Select(Ids.Value));
+            doc.Regenerate();
+            foreach (var a in l.Anchors) Keep(Place.Anchor(doc, Host(a.Host), c.Pt(a.P), XYZ.BasisZ, c.Dir(a.Hook), a.D, b.Kind, a.Grip, a.Above, a.Below, p.B("lock"), b.LevelNut));
+            foreach (var o in l.Bolts) { var s = AnchorSizes.All[o.D]; Keep(Place.Bolt(doc, Host(o.Host), c.Pt(o.P), c.Dir(o.N), c.Dir(o.Ref), o.D, o.Grip, Detailing.BoltLength(o.Grip, s.H, s.M, o.D))); }
+            foreach (var w in l.Welds) if (Place.Weld(doc, Host(w.Host), c.Pt(w.Start), c.Dir(w.Dir), c.Dir(w.N), c.Dir(w.Side), w.Len, w.Leg, w.Site) is FamilyInstance fw) Keep(fw);
+            foreach (var r in l.Rings)
+                if (Place.WeldRing(doc, Host(r.Host), c.Pt(r.C), XYZ.BasisZ, c.X, 2 * Math.PI, r.R, r.Leg, r.Site) is FamilyInstance fr) Keep(fr); else Flow.Warnings.Add("The weld round the tube was not built: its family is missing");
+            if (l.Grout != null && Grout(doc, c, b, l) is Element g) Keep(g);
+            return main;
+        }
+
+        public void Restore(Document doc, ConnectionRecord rec) => ColumnBottom.Restore(doc, rec);
+
+        // ---------------- grout ----------------
+        /// <summary>Grout under the base plate: a solid of its own (generic model, material "Grout"), open round the anchors and the shear key. It is no steel part.</summary>
+        static Element Grout(Document doc, BaseCtx c, Builder b, Layout l)
+        {
+            var look = new SolidOptions(Material(doc), ElementId.InvalidElementId);
+            Solid Prism(IList<XYZ> pts, double h) { var loop = new CurveLoop(); for (int i = 0; i < pts.Count; i++) loop.Append(Line.CreateBound(pts[i], pts[(i + 1) % pts.Count])); return GeometryCreationUtilities.CreateExtrusionGeometry(new List<CurveLoop> { loop }, XYZ.BasisZ, U.Ft(h), look); }
+            Solid Box(double x0, double x1, double y0, double y1) => Prism(new[] { c.Pt(new P3(x0, y0, 0)), c.Pt(new P3(x1, y0, 0)), c.Pt(new P3(x1, y1, 0)), c.Pt(new P3(x0, y1, 0)) }, l.GroutT);
+            var s = Prism(Enumerable.Range(0, l.Grout.Length / 2).Select(i => c.Pt(new P3(l.Grout[2 * i], l.Grout[2 * i + 1], 0))).ToList(), l.GroutT);
+            var holes = new List<Solid>(); double r = b.LevelNut ? b.An.Plate / 2 + 0.5 : b.Hole / 2;
+            foreach (var (x, y) in l.At)
+                if (b.LevelNut) holes.Add(Box(x - r, x + r, y - r, y + r));
+                else
+                {
+                    var m = c.Pt(new P3(x, y, 0)); double q = U.Ft(r); var loop = new CurveLoop(); loop.Append(Arc.Create(m, q, 0, Math.PI, XYZ.BasisX, XYZ.BasisY)); loop.Append(Arc.Create(m, q, Math.PI, 2 * Math.PI, XYZ.BasisX, XYZ.BasisY));
+                    holes.Add(GeometryCreationUtilities.CreateExtrusionGeometry(new List<CurveLoop> { loop }, XYZ.BasisZ, U.Ft(l.GroutT), look));
+                }
+            if (l.Plates.Any(q => q.Id == "key0")) { double k = b.P.D("keyw") / 2 + b.Kr + 1; holes.Add(Box(-k, k, -k, k)); }
+            foreach (var h in holes)
+                try { s = Native.Keep(BooleanOperationsUtils.ExecuteBooleanOperation(s, h, BooleanOperationsType.Difference)) ?? s; } catch (Exception ex) { Log.Write("Grout hole: " + ex.Message); }
+            var ds = DirectShape.CreateElement(doc, new ElementId(BuiltInCategory.OST_GenericModel)); ds.ApplicationId = "Ook Steel"; ds.Name = "Grout";
+            ds.SetShape(new List<GeometryObject> { s }); return ds;
+        }
+        static ElementId Material(Document doc)
+        {
+            const string name = "Grout"; var old = new FilteredElementCollector(doc).OfClass(typeof(Material)).FirstOrDefault(m => m.Name == name); if (old != null) return old.Id;
+            try { var id = Autodesk.Revit.DB.Material.Create(doc, name); var m = (Material)doc.GetElement(id); m.Color = new Color(185, 174, 154); m.MaterialClass = "Concrete"; return id; }
+            catch (Exception ex) { Log.Write("Grout material: " + ex.Message); return ElementId.InvalidElementId; }
+        }
+    }
+}
