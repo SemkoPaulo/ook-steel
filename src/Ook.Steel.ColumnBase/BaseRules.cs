@@ -213,7 +213,7 @@ namespace Ook.Steel.ColumnBase
             if (code != "V1")
             {
                 var sizes = (PostOnly(code) ? new[] { 10, 12, 16, 20 } : new[] { 16, 20, 24, 27, 30, 36, 42, 48, 56, 64 }).Select(x => "M" + x).ToList();
-                Pick("Anchors", "anc", "Anchor size", sizes, "d"); Pick("Anchors", "akind", "Anchor type", (PostOnly(code) ? Builder.Kinds.Reverse() : Builder.Kinds.Take(3)).ToList());
+                Pick("Anchors", "anc", "Anchor size", sizes, "d"); Pick("Anchors", "akind", "Anchor type", (PostOnly(code) ? Enumerable.Reverse(Builder.Kinds) : Builder.Kinds.Take(3)).ToList());
                 if (code == "B4" || code == "B5") { if (c.Open) Count("Anchors", "nr", "Anchor rows across"); else Tick("Anchors", "n8", "8 anchors instead of 4"); }
                 if (code == "B7" && i) Count("Anchors", "nc", "Anchors in one chair");
                 if (Angled(code)) { Count("Anchors", "na", "Anchors in one angle"); F("Anchors", "ay", "Anchor spacing", "s2"); if (code != "V6" || !q) F("Anchors", "ga", "Anchor to the post", "a1"); else F("Anchors", "gt", "Anchor line from the post side", "a1"); if (code == "V6" && q) F("Anchors", "ea", "Anchor to the end of the angle", "e1"); }
