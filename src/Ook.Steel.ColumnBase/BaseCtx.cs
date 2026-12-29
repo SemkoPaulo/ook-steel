@@ -17,6 +17,12 @@ namespace Ook.Steel.ColumnBase
         public FamilyInstance Column;
         /// <summary>Middle of the section outline at the top of the concrete; X along the depth of the section, Y across (a channel opens toward +Y).</summary>
         public XYZ O, X, Y;
+        /// <summary>Axis of the column, pointing up.</summary>
+        public XYZ Axis = XYZ.BasisZ;
+        /// <summary>Slope of the axis: how far it runs sideways on one unit of height.</summary>
+        XYZ Run => new XYZ(Axis.X / Axis.Z, Axis.Y / Axis.Z, 0);
+        /// <summary>The same place with its origin where the axis crosses the level z (mm above the concrete): the end of a leaning column stands in the middle of its plate.</summary>
+        public BaseCtx AtEnd(double z) { var r = (BaseCtx)MemberwiseClone(); r.O = O + Run * U.Ft(z); return r; }
         /// <summary>The foundation or floor that was found, and the level of its top; null: none.</summary>
         public Element Concrete;
 
@@ -32,8 +38,10 @@ namespace Ook.Steel.ColumnBase
             if (!(members[0] is FamilyInstance col) || !Pairs.IsColumn(col)) throw new OokException("Select a structural column or a post (a vertical beam counts as one).");
             BaseCtx c; try { c = Measure.Of(col, "base section", () => Read(col)); } catch (OokException ex) when (!(ex is FixableException)) { throw new FixableException(ex.Message); }   // the same for all types: told to the user
             double low = ColumnBottom.Level(col), drawn = low - U.Ft(ColumnBottom.CutNow(doc, col));   // where it ended before the plugin
-            var res = new BaseCtx { Column = col, C = c.C, Name = c.Name, X = c.X, Y = c.Y, Sides = c.Sides };
-            var axis = new XYZ(c.O.X, c.O.Y, 0); double level = drawn;
+            var res = new BaseCtx { Column = col, C = c.C, Name = c.Name, X = c.X, Y = c.Y, Sides = c.Sides, Axis = c.Axis, Lean = c.Lean };
+            // the point of the axis at a level: a leaning column has another one at every height
+            XYZ On(double z) { var q = c.O + c.Run * (z - c.O.Z); return new XYZ(q.X, q.Y, 0); }
+            var axis = On(drawn); double level = drawn;
             if (code == "V6") { if (Measure.Of(col, "slab beside", () => Beside(doc, res, axis, drawn)) is Found f) { level = f.Z; res.SlabEdge = f.Edge; res.Side0 = f.Side; res.Concrete = f.E; res.SlabT = f.T; } }
             else if (Measure.Of(col, "concrete below", () => Below(doc, res, axis, drawn)) is Found f)
             {
@@ -42,7 +50,7 @@ namespace Ook.Steel.ColumnBase
                 var sides = c.C.S == Shape.Q ? new[] { 0, 1, 2, 3 } : new[] { 0, 2 }; double Run(int i) => i == 0 ? f.Box[1] : i == 1 ? f.Box[3] : i == 2 ? -f.Box[0] : -f.Box[2];
                 int best = sides[0]; foreach (var i in sides) if (Run(i) > Run(best) + 50) best = i; res.Side0 = res.Sides[best];
             }
-            res.O = new XYZ(axis.X, axis.Y, level); res.Now = U.Mm(drawn - level);
+            axis = On(level); res.O = new XYZ(axis.X, axis.Y, level); res.Now = U.Mm(drawn - level);
             if (BaseRules.Refuse(code, res) is string why) throw new OokException(why);
             if (code != "V6" && ColumnBottom.Fixed(col) is string stop) throw new FixableException(stop);
             return res;
@@ -51,8 +59,9 @@ namespace Ook.Steel.ColumnBase
         /// <summary>Section and directions, without the place in height.</summary>
         static BaseCtx Read(FamilyInstance col)
         {
-            var axis = Section.AxisOf(col, out _, out _); if (Math.Abs(axis.Z) < 0.99996) throw new FixableException("The base is made for upright columns only: this one is inclined.");   // 0.5°
-            var res = new BaseCtx { Name = (col.Symbol?.FamilyName ?? "") + " " + col.Symbol?.Name }; var c = res.C = new Sec();
+            var axis = Section.AxisOf(col, out _, out _); if (axis.Z < 0) axis = -axis; double lean = Math.Acos(Math.Min(1, axis.Z)) * 180 / Math.PI;
+            if (lean > BaseData.LeanMax + 0.01) throw new FixableException($"The column leans by {U.F(Math.Round(lean, 1))}°: a base is made for up to {U.F(BaseData.LeanMax)}°.");
+            var res = new BaseCtx { Axis = axis, Lean = Math.Round(lean, 3), Name = (col.Symbol?.FamilyName ?? "") + " " + col.Symbol?.Name }; var c = res.C = new Sec();
             double Rd(double ft) => Math.Round(U.Mm(ft), 2);
             double d = WeldRingFamily.RoundTubeD(col); XYZ centre;
             if (d > 0)
@@ -78,7 +87,7 @@ namespace Ook.Steel.ColumnBase
             // names of the sides: the nearest model axes; the four stay different at any angle
             int turn = (int)Math.Floor((Math.Atan2(res.X.Y, res.X.X) * 180 / Math.PI + 45.001) / 90); var names = new[] { "+X", "+Y", "−X", "−Y" };
             for (int i = 0; i < 4; i++) res.Sides[i] = names[((turn + i) % 4 + 4) % 4];
-            Log.Write($"Base: {res.Name}: {c.S} {U.F(c.H)}x{U.F(c.B)} tf={U.F(c.Tf)}/{U.F(c.TfTip)} tw={U.F(c.Tw)} r={U.F(c.R)} wall={U.F(c.Wall)}/{U.F(c.Cr)} web {U.F(c.Web0)}..{U.F(c.Web1)}{(c.Pair ? " built" : "")}, +x = {res.Sides[0]}");
+            Log.Write($"Base: {res.Name}: {c.S} {U.F(c.H)}x{U.F(c.B)} tf={U.F(c.Tf)}/{U.F(c.TfTip)} tw={U.F(c.Tw)} r={U.F(c.R)} wall={U.F(c.Wall)}/{U.F(c.Cr)} web {U.F(c.Web0)}..{U.F(c.Web1)}{(c.Pair ? " built" : "")}, leans {U.F(Math.Round(lean, 2))}°, +x = {res.Sides[0]}");
             return res;
         }
 
@@ -182,6 +191,15 @@ namespace Ook.Steel.ColumnBase
 
         static int LowEnd(Line ln) => ln.GetEndPoint(1).Z < ln.GetEndPoint(0).Z ? 1 : 0;
         static Parameter Ext(FamilyInstance fi, int end) => fi.get_Parameter(end == 0 ? BuiltInParameter.START_EXTENSION : BuiltInParameter.END_EXTENSION);
+        /// <summary>How far (mm) the lower end is from level: the height between its highest and lowest corner.</summary>
+        static double Skew(Element col)
+        {
+            var ends = GeoUtil.PlanarFaces(col).Where(f => f.Normal.Z < -0.9).ToList(); if (ends.Count == 0) return 0; double low = ends.Min(f => f.Origin.Z) + U.Ft(150), a = double.MaxValue, b = double.MinValue;
+            foreach (var f in ends.Where(f => f.Origin.Z < low)) foreach (var cl in f.Face.GetEdgesAsCurveLoops()) foreach (var q in cl.SelectMany(x => x.Tessellate())) { double z = f.ToWorld.OfPoint(q).Z; a = Math.Min(a, z); b = Math.Max(b, z); }
+            return b > a ? U.Mm(b - a) : 0;
+        }
+        static Parameter Style(Element col) => col.get_Parameter(BuiltInParameter.SLANTED_COLUMN_BASE_CUT_STYLE);
+        static Parameter Longer(Element col) => col.get_Parameter(BuiltInParameter.SLANTED_COLUMN_BASE_EXTENSION);
         static double? TopOf(Element e) => e?.get_BoundingBox(null)?.Max.Z;
 
         /// <summary>Puts the lower end at the level z (feet) and measures the result.</summary>
@@ -189,20 +207,40 @@ namespace Ook.Steel.ColumnBase
         {
             var col = c.Column; if (Fixed(col) is string why) throw new OokException(why);
             if (ConnectionStore.All(doc).Any(r => r.Id != rec.Id && r.State.ContainsKey(Mode) && r.Members.Count > 0 && r.Members[0] == col.Id)) throw new OokException("This column already has a base.");
-            double was = Level(col), delta = z - was; if (Math.Abs(U.Mm(delta)) < 0.05) return;
-            double? concrete = TopOf(c.Concrete); string mode;
+            double was = Level(col), delta = z - was; bool leans = c.Lean > 0.03; if (Math.Abs(U.Mm(delta)) < 0.05 && !(leans && Skew(col) > 0.05)) return;
+            double? concrete = TopOf(c.Concrete); string mode; double steep = c.Axis.Z;   // along the axis = height / steep
             void Back() { Restore(doc, rec); }
-            if (col.Location is LocationCurve lc && lc.Curve is Line ln)
+            if (leans && Style(col) is Parameter st && !st.IsReadOnly && st.StorageType == StorageType.Integer)
+            {
+                // Revit's own level cut of a slanted column; its number is found by trying, the result is measured
+                int first = st.AsInteger(), best = first; double least = Skew(col);
+                for (int i = 0; i < 3 && least > 0.05; i++) { if (i == first) continue; try { if (!st.Set(i)) continue; doc.Regenerate(); double k = Skew(col); if (k < least - 1e-6) { least = k; best = i; } } catch (Exception ex) { Log.Write("Cut style " + i + ": " + ex.Message); } }
+                if (st.AsInteger() != best) { st.Set(best); doc.Regenerate(); }
+                if (best != first) rec.State["bot.style"] = first.ToString();
+                Log.Write($"Base: cut style {first} -> {best}, end out of level by {U.F(Math.Round(least, 2))} mm");
+            }
+            double rest = leans ? Skew(col) : 0; bool level = rest <= 0.05; if (level) rest = 0; else rest += 5;   // what stands out below the level z is cut by a void
+            delta = z - U.Ft(rest) - Level(col);
+            bool Slide()   // the base extension of a slanted column: its location line stays as it is
+            {
+                if (!leans || !(Longer(col) is Parameter lg) || lg.IsReadOnly || lg.StorageType != StorageType.Double) return false;
+                double from = lg.AsDouble(), more = delta;
+                for (int i = 0; i < 2 && Math.Abs(U.Mm(more)) > 0.05; i++) { if (!lg.Set(lg.AsDouble() - more / steep)) break; doc.Regenerate(); more = z - U.Ft(rest) - Level(col); }
+                if (Math.Abs(U.Mm(more)) > 0.3) { lg.Set(from); doc.Regenerate(); Log.Write($"Base: the base extension does not reach the level ({U.F(U.Mm(more))} mm)"); return false; }
+                rec.State.Set("bot.ext", from); return true;
+            }
+            if (Slide()) rec.State[Mode] = mode = "slant";
+            else if (col.Location is LocationCurve lc && lc.Curve is Line ln)
             {
                 int end = LowEnd(ln); var ext = col.StructuralType != StructuralType.Column ? Ext(col, end) : null; var q = ln.GetEndPoint(end);
                 rec.State["bot.end"] = end.ToString(); rec.State.Set("bot.x", q.X); rec.State.Set("bot.y", q.Y); rec.State.Set("bot.z", q.Z);
                 if (ext != null)
                 {
                     bool join = StructuralFramingUtils.IsJoinAllowedAtEnd(col, end); rec.State.Set("bot.join", join); rec.State.Set("bot.ext", ext.AsDouble());
-                    if (join) { StructuralFramingUtils.DisallowJoinAtEnd(col, end); doc.Regenerate(); delta = z - Level(col); }
+                    if (join) { StructuralFramingUtils.DisallowJoinAtEnd(col, end); doc.Regenerate(); delta = z - U.Ft(rest) - Level(col); }
                 }
-                if (ext != null && !ext.IsReadOnly) { mode = "ext"; rec.State[Mode] = mode; ext.Set(ext.AsDouble() - delta); }
-                else { mode = "curve"; rec.State[Mode] = mode; var a = ln.GetEndPoint(0); var b = ln.GetEndPoint(1); var up = XYZ.BasisZ * delta; lc.Curve = end == 0 ? Line.CreateBound(a + up, b) : Line.CreateBound(a, b + up); }
+                if (ext != null && !ext.IsReadOnly) { mode = "ext"; rec.State[Mode] = mode; ext.Set(ext.AsDouble() - delta / steep); }
+                else { mode = "curve"; rec.State[Mode] = mode; var a = ln.GetEndPoint(0); var b = ln.GetEndPoint(1); var up = c.Axis * (delta / steep); lc.Curve = end == 0 ? Line.CreateBound(a + up, b) : Line.CreateBound(a, b + up); }
             }
             else
             {
@@ -218,6 +256,12 @@ namespace Ook.Steel.ColumnBase
                 if (!Place.CutByPlane(doc, col, new XYZ(c.O.X, c.O.Y, z), -XYZ.BasisZ, XYZ.BasisX, false)) throw new OokException("The foundation hangs on the lower end of the column, and Revit could not cut the column either.");
                 rec.State[Mode] = "void"; doc.Regenerate(); Flow.Warnings.Add("The foundation hangs on the lower end of the column. The column was cut by a void, so that the foundation stays in place");
             }
+            else if (!level)
+            {
+                if (!Place.CutByPlane(doc, col, c.O + (c.Axis * ((z - c.O.Z) / steep)), -XYZ.BasisZ, c.X, false)) throw new OokException("Revit could not cut the lower end of the inclined column level.");
+                doc.Regenerate();
+            }
+            if (leans && Skew(col) > 0.5) throw new OokException("Revit could not cut the lower end of the inclined column level.");
             double got = Level(col); rec.State.Set(Cut, U.Mm(got - was));
             Log.Write($"Column {Ids.Value(col.Id)} bottom moved {U.F(U.Mm(got - was))} mm ({rec.State[Mode]})");
             if (Math.Abs(U.Mm(got - z)) > 0.5) throw new OokException($"Revit did not set the lower end of the column ({U.F(U.Mm(got - z))} mm off).");
@@ -228,11 +272,13 @@ namespace Ook.Steel.ColumnBase
             if (!rec.State.TryGetValue(Mode, out var mode) || rec.Members.Count < 1 || !(doc.GetElement(rec.Members[0]) is FamilyInstance col)) return;
             int end = rec.State.I("bot.end");
             if (mode == "offset") col.get_Parameter(BuiltInParameter.FAMILY_BASE_LEVEL_OFFSET_PARAM)?.Set(rec.State.D("bot.off"));
+            else if (mode == "slant") Longer(col)?.Set(rec.State.D("bot.ext"));
             else if (mode == "ext") { var p = Ext(col, end); if (p != null && !p.IsReadOnly) p.Set(rec.State.D("bot.ext")); }
             else if (mode == "curve" && col.Location is LocationCurve lc)
             {
                 var q = new XYZ(rec.State.D("bot.x"), rec.State.D("bot.y"), rec.State.D("bot.z")); lc.Curve = end == 0 ? Line.CreateBound(q, lc.Curve.GetEndPoint(1)) : Line.CreateBound(lc.Curve.GetEndPoint(0), q);
             }   // void: the cutter is deleted with the parts
+            if (rec.State.ContainsKey("bot.style")) Style(col)?.Set(rec.State.I("bot.style"));
             if (rec.State.B("bot.join") && !StructuralFramingUtils.IsJoinAllowedAtEnd(col, end)) StructuralFramingUtils.AllowJoinAtEnd(col, end);
             foreach (var k in rec.State.Keys.Where(k => k.StartsWith("bot.", StringComparison.Ordinal)).ToList()) rec.State.Remove(k);
             doc.Regenerate();

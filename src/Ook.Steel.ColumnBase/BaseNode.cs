@@ -50,7 +50,7 @@ namespace Ook.Steel.ColumnBase
         {
             var c = (BaseCtx)ctx; var b = BaseRules.Of(Code, c, p); var l = b.Make(); var made = new Dictionary<string, Element> { ["col"] = c.Column }; Element main = null; rec.State.Remove(Marks.CageKey);
             if (l.Plates.Count == 0 && l.Angles.Count == 0 && l.Welds.Count == 0 && l.Rings.Count == 0) throw new OokException("Without welds this base has no parts: switch on \"Build welds\".");
-            if (l.Bottom is double z) ColumnBottom.Set(doc, c, c.O.Z + U.Ft(z), rec);
+            if (l.Bottom is double z) { ColumnBottom.Set(doc, c, c.O.Z + U.Ft(z), rec); c = c.AtEnd(z); }
             void Keep(Element e, string id = null) { rec.Parts.Add(e.Id); if (id != null) made[id] = e; if (main == null) main = e; }
             Element Host(string id) => made.TryGetValue(id, out var e) ? e : throw new OokException("Part not built: " + id);
 

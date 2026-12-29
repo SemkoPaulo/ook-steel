@@ -13,6 +13,10 @@ namespace Ook.Steel.ColumnBase
         public Sec C; public string Name = "";
         /// <summary>Lower end of the column now, mm above the top of the concrete.</summary>
         public double Now;
+        /// <summary>Lean of the column, degrees from the plumb line. Up to LeanMax a base is made: the plate stays level, the anchors plumb, the column end is cut level.</summary>
+        public double Lean; public const double LeanMax = 3;
+        /// <summary>Below this a column counts as upright for every type (0.5°, as for vertical beams).</summary>
+        public bool Leans => Lean > 0.51;
         /// <summary>Foundation or floor found under the column: x0, x1, y0, y1 of its top in the frame of the base and its depth; null: none found.</summary>
         public double[] Slab; public double SlabT;
         /// <summary>V6: distance from the axis to the edge of the slab, per side; NaN: not found.</summary>
@@ -57,6 +61,8 @@ namespace Ook.Steel.ColumnBase
         /// <summary>Why a subtype does not suit this section; null: it does.</summary>
         public static string Refuse(string code, BaseData b)
         {
+            // ribs, traverses and angles lie on the side of the column: at 3° a gap of 10 mm opens over 200 mm
+            if (b.Leans && code != "V1" && !(code[0] == 'B' && code[1] <= '4')) return $"Inclined column ({U.F(Math.Round(b.Lean, 1))}°): ribs, traverses and angles would not lie flat on it. Use V1 or B1 to B4.";
             var c = b.C; bool i = c.S == Shape.I, u = c.S == Shape.U, q = c.S == Shape.Q, o = c.S == Shape.O;
             if (code == "B2" && !i) return "The anchors stand between the flanges: I and H sections only.";
             if (code == "B6" && !(i || q)) return "Traverses need two flat sides: I section or square tube.";
@@ -271,6 +277,7 @@ namespace Ook.Steel.ColumnBase
             if (cut < -5) Rule(-cut <= Pairs.ReachMm, Severity.Error, $"Column lengthened by {U.F(Math.Round(-cut))} ≤ {U.F(Pairs.ReachMm)}");
             if (cut > 1000) Rule(false, Severity.Error, $"Column shortened by {U.F(Math.Round(cut))} ≤ 1000");
             var bp = l.Base;
+            if (b.Leans) L.Add(new Check(Severity.Info, $"Inclined column ({U.F(Math.Round(b.Lean, 1))}°): it presses sideways on the base with {U.F(Math.Round(Math.Tan(b.Lean * Math.PI / 180) * 100, 1))} % of its load. Check friction under the plate, or use the shear key"));
             // ---- the plate and the column ----
             if (bp != null && (code[0] == 'B' || code == "V1"))
             {

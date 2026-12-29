@@ -781,3 +781,4 @@ NOT run: v128 in Revit 2022 with a model (only BreakLineFix), 2023–2026; panel
 - Sizes: SNiP 2.09.03 (manual, table 4) for depth, spacing, edge = warnings; SCI P460 for four anchors, 175 mm spacing, plate thickness, hole d+6. B2 is recommended from a depth of 390 only (P460: about 406), B3 below that. One angle alone (V4, V6) gets two anchors.
 - Not modelled: bars of the embedded plate (V1), taper washers, grout holes, welds of washers to the plate. No strength calculation.
 - Revit test command: `BaseTest [codes=] [size=] [min=] [samples]`. Then `UiFields B1,...,V6`.
+- Leaning columns up to 3° (Pavel 29 Dec 15:11, "делай пока то для чего не нужен ревит"): B1-B4 and V1 only, plate level, anchors plumb, end cut level (`ColumnBottom`: Revit's cut style, found by trying and measuring; else a void). The plate is centred on the axis at the level of its top. Other types are greyed with the reason. Braces get a separate plugin. Test: `BaseTest lean=2.5`.
