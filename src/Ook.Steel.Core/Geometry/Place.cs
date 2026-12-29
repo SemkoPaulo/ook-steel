@@ -373,6 +373,38 @@ namespace Ook.Steel.Core.Geometry
             return fi;
         }
 
+        /// <summary>Anchor set hosted on the upper face of a base plate, chair or angle (outward normal n) at p. below: from that face down to the lower end of the
+        /// rod (to the plate or hook there); above: from the face up to the top of the rod; grip: from the face to the underside of the base plate, the depth
+        /// of the hole. refDir: the way a hook points.</summary>
+        public static FamilyInstance Anchor(Document doc, Element host, XYZ p, XYZ n, XYZ refDir, int d, AnchorKind kind, double gripMm, double aboveMm, double belowMm, bool lockNut, bool levelNut)
+        {
+            var sym = AnchorFamily.Type(doc, d, kind);
+            var face = GeoUtil.FaceAt(host, n, p, Core.U.Ft(2)) ?? throw new OokException("Plate face for anchors not found.");
+            var loc = p - n * (p - face.Origin).DotProduct(n); var fi = doc.Create.NewFamilyInstance(face.Ref, loc, refDir, sym);
+            void Size(string name, double mm) => (fi.LookupParameter(name) ?? throw new OokException("Anchor family: no parameter " + name)).Set(Core.U.Ft(mm));
+            void Tick(string name, bool on) => (fi.LookupParameter(name) ?? throw new OokException("Anchor family: no parameter " + name)).Set(on ? 1 : 0);
+            Size(ParamNames.Grip, gripMm); Size(AnchorFamily.Above, aboveMm); Size(AnchorFamily.Below, belowMm); Size(ParamNames.BoltLength, aboveMm + belowMm);
+            Tick(ParamNames.LockNut, lockNut); Tick(AnchorFamily.LevelNut, levelNut && !AnchorFamily.Drilled(kind));
+            fi.LookupParameter(ParamNames.BoltMass)?.Set(AnchorFamily.Mass(d, kind, aboveMm + belowMm, lockNut, levelNut && !AnchorFamily.Drilled(kind)));
+            _anchors.Add((fi, loc, n, refDir)); return fi;
+        }
+        static readonly List<(FamilyInstance fi, XYZ at, XYZ n, XYZ u)> _anchors = new List<(FamilyInstance, XYZ, XYZ, XYZ)>();
+        /// <summary>Anchors stand on their axis with the nut outside the face; one that Revit has put otherwise is turned or moved, or the build stops.</summary>
+        static void SettleAnchors(Document doc)
+        {
+            var all = _anchors.Where(a => a.fi.IsValidObject).ToList(); _anchors.Clear(); if (all.Count == 0) return;
+            doc.Regenerate();
+            var wrong = all.Where(a => a.fi.GetTransform().BasisZ.DotProduct(a.n) < 0 && a.fi.CanFlipWorkPlane).ToList();
+            if (wrong.Count > 0) { foreach (var a in wrong) a.fi.IsWorkPlaneFlipped = !a.fi.IsWorkPlaneFlipped; doc.Regenerate(); Log.Write($"Anchors: {wrong.Count} of {all.Count} flipped"); }
+            foreach (var a in all)
+            {
+                var off = a.at - a.fi.GetTransform().Origin; if (off.GetLength() > Core.U.Ft(0.1)) { ElementTransformUtils.MoveElement(doc, a.fi.Id, off); doc.Regenerate(); }
+                var t = a.fi.GetTransform();
+                if (t.BasisZ.DotProduct(a.n) < 0.999 || t.Origin.DistanceTo(a.at) > Core.U.Ft(0.5)) throw new OokException($"Revit did not put the anchor into place ({Core.U.F(Core.U.Mm(t.Origin.DistanceTo(a.at)))} mm off).");
+                _placed.Add((a.fi, t.Origin));
+            }
+        }
+
         sealed class Set { public FamilyInstance Bolt; public XYZ At, N, U; public double Want; public XYZ V => N.CrossProduct(U).Normalize(); }
         static readonly List<Set> _bolts = new List<Set>();
         /// <summary>Plates and welds of this build with the place they were put at.</summary>
@@ -382,10 +414,10 @@ namespace Ook.Steel.Core.Geometry
         public static void Moved(FamilyInstance fi) { _placed.RemoveAll(p => p.fi.IsValidObject && p.fi.Id == fi.Id); _placed.Add((fi, fi.GetTransform().Origin)); }
 
         /// <summary>Before a build: nothing is left of one that was broken off.</summary>
-        public static void ForgetParts() { _bolts.Clear(); _placed.Clear(); }
+        public static void ForgetParts() { _bolts.Clear(); _anchors.Clear(); _placed.Clear(); }
 
         /// <summary>After all parts of a connection are placed: bolts are turned and centred, and what has slid on its host is put back.</summary>
-        public static void Settle(Document doc) { SettleBolts(doc); PutBack(doc); }
+        public static void Settle(Document doc) { SettleBolts(doc); SettleAnchors(doc); PutBack(doc); }
 
         /// <summary>A part on the face of a member slides along with the end of that face when Revit changes the length of the member later in the same
         /// build (Pavel's friend 2026-12-24, haunch of T6 about 150 mm off after a rebuild). Every part is compared with the place it was put at.</summary>

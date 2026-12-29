@@ -72,7 +72,7 @@ namespace Ook.Steel.Core
         }
 
         /// <summary>The ribbon buttons: they work in a project only.</summary>
-        static readonly HashSet<string> InProject = new HashSet<string> { "BeamColumn", "Dimensions", "DimensionType", "Edit", "Manager", "NodeViews", "SectionColors", "SelectNode", "UpdateWelds" };
+        static readonly HashSet<string> InProject = new HashSet<string> { "BeamColumn", "ColumnBase", "Dimensions", "DimensionType", "Edit", "Manager", "NodeViews", "SectionColors", "SelectNode", "UpdateWelds" };
 
         /// <summary>Commands with an argument after a space (developer tools, command file only).</summary>
         public static readonly Dictionary<string, Action<UIApplication, string>> ArgCommands = new Dictionary<string, Action<UIApplication, string>>();
@@ -100,7 +100,7 @@ namespace Ook.Steel.Core
             Commands["Manager"] = Manager.Run;
             Commands["Status"] = ui => Status.Command(ui.ActiveUIDocument);
             var asm = typeof(Loader).Assembly;
-            foreach (var t in asm.GetTypes().Where(t => typeof(IOokPlugin).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface))
+            foreach (var t in asm.GetTypes().Where(t => typeof(IOokPlugin).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface).OrderBy(t => t.Namespace == "Ook.Steel.BeamColumn" ? 0 : 1))   // it sets the hooks of Registry, the others add to them
                 ((IOokPlugin)Activator.CreateInstance(t)).Register();
             Log.Write($"Ook Steel {asm.GetName().Version} loaded from {folder}; commands: {string.Join(", ", Commands.Keys)}");
         }

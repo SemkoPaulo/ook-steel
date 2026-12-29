@@ -141,8 +141,10 @@ namespace Ook.Steel.Core.UI
             var all = new FilteredElementCollector(doc).WhereElementIsNotElementType()
                 .WherePasses(new LogicalOrFilter(new ElementCategoryFilter(BuiltInCategory.OST_StructuralColumns), new ElementCategoryFilter(BuiltInCategory.OST_StructuralFraming))).ToList();
             var types = Registry.Types.Values.Where(t => want.Count == 0 || want.Contains(Registry.Code(t.Kind))).ToList();
-            foreach (var m in Pairs.ColumnBeam(doc, all).Take(40))
-                foreach (var type in types.Where(t => !seen.Contains(t.Kind)))
+            // one column alone: bases; one of every section type
+            var alone = all.Where(e => Pairs.Fits(e, BuiltInCategory.OST_StructuralColumns)).GroupBy(e => e.GetTypeId()).Select(g => (IList<Element>)new List<Element> { g.First() }).Take(40);
+            foreach (var m in Pairs.ColumnBeam(doc, all).Take(40).Select(p => (IList<Element>)p).Concat(alone))
+                foreach (var type in types.Where(t => !seen.Contains(t.Kind) && (t.MemberPrompts.Count == 1) == (m.Count == 1)))
                 {
                     object ctx; try { ctx = type.Analyze(doc, m); } catch (OokException) { continue; }
                     seen.Add(type.Kind); var time = System.Diagnostics.Stopwatch.StartNew(); string code = Registry.Code(type.Kind); int n = 0;

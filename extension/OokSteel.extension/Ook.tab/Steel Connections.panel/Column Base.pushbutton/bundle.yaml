@@ -1,0 +1,8 @@
+title: "Column\nBase"
+tooltip:
+  en_us: "Create the base of a steel column or post. Click the column, then choose the base type and its sizes. For many columns at once, select them first. A column that already has a base opens it for editing. Ctrl+Z undoes it."
+  ru: "Создать базу стальной колонны или стойки. Щёлкните колонну, затем выберите тип базы и размеры. Чтобы сделать много баз сразу, сначала выделите колонны. Если у колонны уже есть база, она откроется для правки. Ctrl+Z отменяет."
+  de_de: "Fuß einer Stahlstütze oder eines Pfostens erstellen. Stütze anklicken, dann Fußtyp und Maße wählen. Für viele Stützen auf einmal diese vorher auswählen. Hat die Stütze schon einen Fuß, wird er zum Bearbeiten geöffnet. Strg+Z macht es rückgängig."
+  fr_fr: "Créer le pied d'un poteau ou d'un potelet en acier. Cliquez le poteau, puis choisissez le type de pied et ses dimensions. Pour plusieurs poteaux à la fois, sélectionnez-les d'abord. Si le poteau a déjà un pied, il s'ouvre pour modification. Ctrl+Z annule."
+  pl: "Utwórz podstawę słupa lub słupka stalowego. Kliknij słup, potem wybierz typ podstawy i wymiary. Aby utworzyć wiele podstaw naraz, najpierw zaznacz słupy. Jeśli słup ma już podstawę, otworzy się ona do edycji. Ctrl+Z cofa."
+author: "Instagram: @semko_paulo"

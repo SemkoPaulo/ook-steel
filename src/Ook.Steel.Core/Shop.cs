@@ -198,7 +198,11 @@ namespace Ook.Steel.Core
                     double Kg(string n) => (ParamNames.Get(fi, n) ?? ParamNames.Get(fi.Symbol, n))?.AsDouble() ?? 0;
                     bool On(string n) => (ParamNames.Get(fi, n) ?? ParamNames.Get(fi.Symbol, n))?.AsInteger() == 1;
                     double mass = GeoUtil.Solids(fi).Sum(s => s.Volume) * 0.0283168466 * Steel, len = 0; string size;
-                    if (Probe.IsBolt(fi))
+                    if (AnchorFamily.Is(fi))
+                    {
+                        len = Mm(ParamNames.BoltLength); mass = Kg(ParamNames.BoltMass); size = $"M{U.F(Mm("d"))}x{U.F(len)}";
+                    }
+                    else if (Probe.IsBolt(fi))
                     {
                         len = Mm(ParamNames.BoltLength); if (len <= 0) continue;     // bolts of the first builds have their own values
                         int washers = (On(ParamNames.WasherHead) ? 1 : 0) + (On(ParamNames.WasherNut) ? 1 : 0), nuts = BlindBolt.Is(fi.Symbol) ? 0 : On(ParamNames.LockNut) ? 2 : 1;
@@ -303,7 +307,7 @@ namespace Ook.Steel.Core
             return col.WherePasses(new ElementIntersectsSolidFilter(s)).Where(e => e.ViewSpecific == false).ToList();
         }
 
-        public static bool IsBolt(Element e) => FamilyService.BoltNames.Contains((e as FamilyInstance)?.Symbol?.FamilyName);
+        public static bool IsBolt(Element e) => FamilyService.IsBolt((e as FamilyInstance)?.Symbol?.FamilyName);
         public static bool IsWeld(Element e) => (e as FamilyInstance)?.Symbol?.FamilyName is string n && (n == FamilyService.WeldName || WeldButtFamily.IsButt(n));
         /// <summary>Round weld round a tube: a family of its own, with Leg and Length like the straight fillet weld.</summary>
         public static bool IsRing(Element e) => WeldRingFamily.IsRing((e as FamilyInstance)?.Symbol?.FamilyName);
@@ -378,9 +382,21 @@ namespace Ook.Steel.Core
             return col != null && !ConnectionStore.All(doc).Any(r => r.Members.Count > 1 && r.Members[0] == column && r.Members.Contains(e.Id)) && new ElementIntersectsElementFilter(col).PassesFilter(e);
         }
 
+        /// <summary>An anchor: its washer and nuts over the plate stand clear of everything, and there is room for a spanner round the nut. The concrete does not count.</summary>
+        static void CheckAnchor(Document doc, ConnectionRecord rec, FamilyInstance fi, Action<Severity, string> add)
+        {
+            double d = TypeMm(fi.Symbol, "d"), e = TypeMm(fi.Symbol, "e"), d2 = TypeMm(fi.Symbol, "d2"), up = Len(fi, AnchorFamily.Above); if (d <= 0 || up <= 2) return;
+            var p = ((LocationPoint)fi.Location).Point; var z = fi.GetTransform().BasisZ.Normalize(); var not = new List<ElementId> { fi.Id }; string what = "M" + U.F(d);
+            var clash = Probe.Hits(doc, Probe.Cylinder(p + z * U.Ft(1), z, Math.Max(e, d2) / 2 - 0.5, up - 1), not).ToList();
+            foreach (var h in clash) add(Severity.Error, $"Erection: the anchor nut or washer clashes with {Name(doc, rec, h)} ({what}");
+            // an open or ring spanner, not a socket: large nuts are turned from the side
+            foreach (var h in Probe.Hits(doc, Probe.Cylinder(p + z * U.Ft(d2 > e ? TypeMm(fi.Symbol, "h") + 6 : 6), z, e / 2 + 6, up), not).Where(h => clash.All(x => x.Id != h.Id)))
+                add(Severity.Warning, $"Erection: no room for the spanner at the anchor nut: {Name(doc, rec, h)} is closer than {U.F(Math.Round(e / 2 + 6))} mm to the anchor axis ({what}");
+        }
+
         static void CheckBolt(Document doc, ConnectionRecord rec, FamilyInstance fi, Action<Severity, string> add)
         {
-            var sym = fi.Symbol;
+            var sym = fi.Symbol; if (AnchorFamily.Is(fi)) { CheckAnchor(doc, rec, fi, add); return; }
             int d = (int)Math.Round(TypeMm(sym, "d"));
             FamilyService.Iso.TryGetValue(d, out var iso);
             double s = TypeMm(sym, "s"); if (s <= 0) s = iso.s;
@@ -465,6 +481,8 @@ namespace Ook.Steel.Core
         /// <summary>Record state key: shop joints that are not modelled as welds, "id,id;id,id" (TubeMulti: arm plates butt
         /// welded to the central ring).</summary>
         public const string JointsKey = "shop.joints";
+        /// <summary>Record state key: angles of the anchor cage.</summary>
+        public const string CageKey = "cage";
 
         /// <summary>Writes Ook Ship Mark on the parts and members of the connection. Returns notes for the status.</summary>
         public static List<Check> Assign(Document doc, ConnectionRecord rec, Dictionary<string, int> counts = null)
@@ -506,11 +524,14 @@ namespace Ook.Steel.Core
             if (roots.Distinct().Count() < roots.Count)
                 notes.Add(new Check(Severity.Warning, "The beam is shop-welded to the column: they ship as one piece. Make the beam welds Site if the beam ships separately."));
 
+            var cage = new HashSet<ElementId>(ConnectionStore.Split(rec.State.S(CageKey)));
             int nLoose = 0, nSite = 0; var perMark = new Dictionary<string, int>();
-            foreach (var e in parts)
+            foreach (var e in parts.Where(e => !(e is DirectShape)))   // grout is no steel
             {
                 string v;
-                if (Probe.IsBolt(e) || ((Probe.IsWeld(e) || Probe.IsRing(e)) && Probe.IsSiteWeld(e))) { v = ShopParams.Site; nSite++; }
+                // anchors and their cage go to the concrete work, long before the steel
+                if (AnchorFamily.Is(e) || cage.Contains(e.Id)) { v = "A-" + label[Find(members[0].Id)]; perMark[v] = perMark.TryGetValue(v, out var a) ? a + 1 : 1; }
+                else if (Probe.IsBolt(e) || ((Probe.IsWeld(e) || Probe.IsRing(e)) && Probe.IsSiteWeld(e))) { v = ShopParams.Site; nSite++; }
                 else if (label.TryGetValue(Find(e.Id), out var l)) { v = l; perMark[l] = perMark.TryGetValue(l, out var n) ? n + 1 : 1; }
                 else { v = ShopParams.Loose; nLoose++; }
                 ShopParams.Set(e, ShopParams.MarkGuid, v);

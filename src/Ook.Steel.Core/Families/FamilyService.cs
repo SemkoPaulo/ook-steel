@@ -25,6 +25,10 @@ namespace Ook.Steel.Core.Families
         public static readonly string[] HoleBolts = { BoltFamily, BoltFamily113, BoltFamilyOld };
         /// <summary>All bolt families the plugin knows; the last two are in nodes built before v96.</summary>
         public static readonly string[] BoltNames = { BoltFamily, BoltFamily113, BoltFamilyOld, "Стальные болты", "Bolts" };
+        /// <summary>A bolt or an anchor by the name of its family.</summary>
+        public static bool IsBolt(string familyName) => BoltNames.Contains(familyName) || AnchorFamily.Is(familyName);
+        /// <summary>A bolt or an anchor whose family cuts its own hole.</summary>
+        public static bool CutsHole(string familyName) => HoleBolts.Contains(familyName) || AnchorFamily.Is(familyName);
         public const string WeldName = "OOK_Weld";
         public static readonly Guid ThicknessGuid = new Guid("293f055d-6939-4611-87b7-9a50d0c1f50e"); // Plate Thickness
         public static readonly Guid StandardGuid = new Guid("d8924108-c08b-4f04-bbec-f896c1e7ea54");  // Standard

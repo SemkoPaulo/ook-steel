@@ -1,3 +1,4 @@
 # Connection buttons, one per category. pyRevit shows only the listed buttons.
 layout:
   - Beam to Column
+  - Column Base

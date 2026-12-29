@@ -766,7 +766,7 @@ namespace Ook.Steel.Core
             var parts = rec.Parts.Select(doc.GetElement).ToList();
             if (parts.Any(p => p == null)) { errs.Add(stage + ": a part is missing"); return errs; }
             var members = rec.Members.Select(doc.GetElement).ToList();
-            bool IsBolt(Element e) => Families.FamilyService.BoltNames.Contains((e as FamilyInstance)?.Symbol.FamilyName);
+            bool IsBolt(Element e) => Families.FamilyService.IsBolt((e as FamilyInstance)?.Symbol.FamilyName);
             var solids = new Dictionary<ElementId, List<Solid>>();
             List<Solid> S(Element e) { if (!solids.TryGetValue(e.Id, out var l)) solids[e.Id] = l = GeoUtil.Solids(e); return l; }
             double Overlap(Element a, Element b)
@@ -852,7 +852,7 @@ namespace Ook.Steel.Core
                 // each of them has the hole of this bolt, and nothing of it is left in the way of the shank
                 var cut = new HashSet<ElementId>(InstanceVoidCutUtils.GetElementsBeingCut((FamilyInstance)b));
                 int n = all.Count(x => cut.Contains(x.Id));
-                if (n < 2) errs.Add($"{stage}: {N(b)} has holes in {n} element(s), expected at least 2");
+                if (n < (Families.AnchorFamily.Is(b) ? 1 : 2)) errs.Add($"{stage}: {N(b)} has holes in {n} element(s), expected at least {(Families.AnchorFamily.Is(b) ? 1 : 2)}");
                 var fb = (FamilyInstance)b; double grip = U.Mm(Families.ParamNames.Get(fb, Families.ParamNames.Grip)?.AsDouble() ?? 0), d = U.Mm(Families.FamilyService.TypeLength(fb.Symbol, "d") ?? 0);
                 var up = fb.GetTransform().BasisZ.Normalize(); var shank = Probe.Cylinder(((LocationPoint)fb.Location).Point - up * U.Ft(0.5), -up, d / 2 - 0.5, grip - 1);
                 var hit = Probe.Hits(doc, shank, parts.Where(x => IsBolt(x)).Select(x => x.Id).ToList()).Where(x => !Erection.Unfinished(doc, rec, x));

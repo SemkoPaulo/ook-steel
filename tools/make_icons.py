@@ -119,3 +119,11 @@ P(d,[(2,18),(34,18),(42,26),(94,26),(94,90),(2,90)],(245,200,90),3)
 R(d,[14,34,82,84],PAPER,3); node_sm(d,22,36,0.5)
 save(im,'tpl-c')
 
+
+# Column base: I column with ribs on a red base plate, grout, concrete, two anchors
+im,d=new()
+R(d,[4,72,92,94],(200,203,208)); R(d,[14,66,82,72],GREY,2)
+for x in (20,76): L(d,[(x,44),(x,90)],BOLT,5); R(d,[x-7,49,x+7,56],BOLT,0)
+R(d,[41,2,55,56],COLW); R(d,[31,2,41,56],COLF); R(d,[55,2,65,56],COLF)
+R(d,[10,56,86,66],PLT)
+save(im,'column-base')

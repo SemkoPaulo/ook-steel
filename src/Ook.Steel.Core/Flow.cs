@@ -190,7 +190,7 @@ namespace Ook.Steel.Core
             mark.Show(members);
             var built = Built(doc, members[0].Id); var notes = new Dictionary<IConnectionType, string>();
             foreach (var t in ctxs.Keys.ToList()) TellBeside(doc, t, ctxs[t], built, reasons, notes);
-            var ready = NodeTypes.Suitable(doc, new List<IList<Element>> { members });
+            var ready = members.Count == 1 ? null : NodeTypes.Suitable(doc, new List<IList<Element>> { members });
             IConnectionType go = null;
             Dictionary<IConnectionType, object> Fits() => ctxs.Where(kv => !reasons.ContainsKey(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
             while (true)
@@ -269,13 +269,14 @@ namespace Ook.Steel.Core
                         // one connection may take several beams: beams are counted, so the types can be compared (Pavel 2026-12-23)
                         var beams = new HashSet<string>(fit.SelectMany(kv => BeamsOf(t, kv.Value, sets[kv.Key])));
                         Covered[t.Kind] = beams.Count;
-                        counts[t] = Lang.T("Connections") + ": " + fit.Count + " · " + Lang.T("beams") + ": " + beams.Count + " / " + sets.Count;
+                        counts[t] = Lang.T("Connections") + ": " + fit.Count + (sets[0].Count == 1 ? "" : " · " + Lang.T("beams") + ": " + beams.Count) + " / " + sets.Count;
                     }
                 }
             Log.Write($"Analysis: {sets.Count} places, {list.Count} types, {clock.ElapsedMilliseconds} ms");
             if (reasons.Count == list.Count)
                 throw NoFit(refused, reasons);
-            var known = NodeTypes.Suitable(doc, sets);
+            bool single = sets[0].Count == 1;   // column bases
+            var known = single ? null : NodeTypes.Suitable(doc, sets);
             bool Mixed(IConnectionType t) => ctxs.TryGetValue(t, out var all) && Registry.Mixed(all.Values);
         choose:
             mark.Show(sets.SelectMany(m => m));
@@ -324,7 +325,7 @@ namespace Ook.Steel.Core
                 if (err != null) skipped.Add(Pairs.Where(sets[kv.Key]) + ": " + Lang.T(err.Text));
                 else ready.Add((sets[kv.Key], p, beams));
             }
-            var notFit = sets.Where(m => !fitting.Contains(Pairs.Key(m[0].Id, m[1].Id))).ToList();
+            var notFit = sets.Where(m => !fitting.Contains(Pairs.Key(m[0].Id, m[m.Count - 1].Id))).ToList();
             if (ready.Count == 0)
                 throw new OokException(Lang.T("The checks fail at every place") + ":\n\n" + string.Join("\n", skipped.Take(20)));
             if (skipped.Count > 0)
@@ -368,10 +369,10 @@ namespace Ook.Steel.Core
                 BatchNotes.Clear(); BatchNotes.AddRange(notes);
             }
 
-            var msg = (Registry.Code(type.Kind) is string code ? code + " · " : "") + Lang.T(type.Title) + "\n" + Lang.T("Connections built") + ": " + done + "\n" + Lang.T("Beams connected") + ": " + connected.Count + " / " + sets.Count + (stopped ? "\n" + Lang.T("Stopped by the user, the rest is unchanged.") : "");
+            var msg = (Registry.Code(type.Kind) is string code ? code + " · " : "") + Lang.T(type.Title) + "\n" + Lang.T("Connections built") + ": " + done + (single ? " / " + sets.Count : "\n" + Lang.T("Beams connected") + ": " + connected.Count + " / " + sets.Count) + (stopped ? "\n" + Lang.T("Stopped by the user, the rest is unchanged.") : "");
             var lines = skipped.Concat(failed).ToList();
             if (lines.Count > 0) msg += "\n\n" + Lang.T("Skipped") + ":\n" + string.Join("\n", lines.Take(30)) + (lines.Count > 30 ? "\n…" : "");
-            if (notFit.Count > 0) msg += "\n\n" + Lang.T("The subtype does not fit these beams, they stay as they were") + ":\n" + string.Join("\n", notFit.Take(15).Select(Pairs.Where)) + (notFit.Count > 15 ? "\n…" : "");
+            if (notFit.Count > 0) msg += "\n\n" + Lang.T(single ? "The subtype does not fit these columns, they stay as they were" : "The subtype does not fit these beams, they stay as they were") + ":\n" + string.Join("\n", notFit.Take(15).Select(Pairs.Where)) + (notFit.Count > 15 ? "\n…" : "");
             if (already > 0) msg += "\n" + Lang.T("Already had a connection") + ": " + already;
             if (rebuilt != null) msg += "\n\n" + rebuilt;
             if (BatchNotes.Count > 0) msg += "\n\n" + Lang.T("Notes") + ":\n" + Lang.T(string.Join("\n", BatchNotes.Take(15)));
@@ -709,7 +710,7 @@ namespace Ook.Steel.Core
 
         /// <summary>Column + beam keys of the beams a connection takes: a subtype for several beams finds the others itself.</summary>
         internal static IEnumerable<string> BeamsOf(IConnectionType type, object ctx, IList<Element> pair) =>
-            type is IAllMembers a ? a.AllMembers(ctx).Skip(1).Select(b => Pairs.Key(pair[0].Id, b.Id)) : new[] { Pairs.Key(pair[0].Id, pair[1].Id) };
+            type is IAllMembers a ? a.AllMembers(ctx).Skip(1).Select(b => Pairs.Key(pair[0].Id, b.Id)) : new[] { Pairs.Key(pair[0].Id, pair[pair.Count - 1].Id) };
 
         /// <summary>Members of the user's own model groups: with one copy of the group Revit allows the change, with more it refuses.</summary>
         static void CheckGroups(Document doc, IEnumerable<Element> members)
@@ -952,7 +953,7 @@ namespace Ook.Steel.Core
         /// <summary>Of an earlier connection between the same members every part was deleted by hand: the members get back what it took from them.</summary>
         static void ClearLost(Document doc, IList<Element> members)
         {
-            foreach (var r in ConnectionStore.Lost(doc).Where(r => r.Members[0] == members[0].Id && r.Members.Skip(1).Any(m => members.Any(x => x.Id == m)) && Registry.Types.ContainsKey(r.Kind)))
+            foreach (var r in ConnectionStore.Lost(doc).Where(r => r.Members[0] == members[0].Id && (r.Members.Count == 1 ? members.Count == 1 : r.Members.Skip(1).Any(m => members.Any(x => x.Id == m))) && Registry.Types.ContainsKey(r.Kind)))
             {
                 Registry.Types[r.Kind].Restore(doc, r); DeleteParts(doc, r); doc.Regenerate(); Log.Write("Rest of a connection deleted by hand cleared: " + r.Kind);
             }

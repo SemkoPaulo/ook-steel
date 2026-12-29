@@ -70,8 +70,8 @@ namespace Ook.Steel.Core
         static readonly HashSet<string> MainKeys = new HashSet<string> {
             "bolt", "fbolt", "rows", "rowsD", "frows", "mid", "ns",
             "tp", "ft", "tc", "td", "tr", "angle", "seat", "topAngle",
-            "hH", "Lh", "Ls", "ts", "bs", "hr" };
-        /// <summary>Fields that must be on for this one to matter (a tick, or a choice other than "None"), besides those of Parents.</summary>
+            "hH", "Lh", "Ls", "ts", "bs", "hr", "anc", "akind", "hef" };
+        /// <summary>Fields that must be on for this one to matter (a tick, or a choice other than "None"; "!key": a tick that must be off), besides those of Parents.</summary>
         public string[] Needs;
         /// <summary>The same by key for all subtypes; a parent that a subtype does not have is ignored.</summary>
         static readonly Dictionary<string, string[]> Parents = new Dictionary<string, string[]> {
@@ -87,8 +87,10 @@ namespace Ook.Steel.Core
             if (Parents.TryGetValue(Key, out var own)) keys = System.Linq.Enumerable.Concat(keys, own);
             else if (Key.StartsWith("kf", System.StringComparison.Ordinal) || Key.StartsWith("weldType", System.StringComparison.Ordinal)) keys = System.Linq.Enumerable.Concat(keys, new[] { "welds" });
             if ((Key == "capZ" || Key == "capO") && p.B("capF")) return false;   // the flush cap plate has neither
-            foreach (var k in keys)
+            foreach (var k in keys)   // "!key": only while that tick is off
                 foreach (var f in fields)
+                    if (k[0] == '!') { if (f.Key == k.Substring(1) && p.B(f.Key)) return false; }
+                    else
                     if (f.Key == k && (f.Kind == FieldKind.Bool && !p.B(k) || f.Kind == FieldKind.Choice && p.S(k) == "None")) return false;
             return true;
         }
@@ -97,7 +99,7 @@ namespace Ook.Steel.Core
         static readonly HashSet<string> ExtraKeys = new HashSet<string> {
             "gap", "top", "side", "ov", "pr", "root", "eb", "e2", "feb", "fLw", "w1", "pb", "et", "ws", "wsv", "wt", "wtv", "wb", "wc", "gc", "weldType", "weldTypeB",
             "seB", "seH", "capZ", "capO", "exH", "mxH", "midH", "tfH", "twH", "dHmax", "hA", "fin2", "tfs", "tws",
-            "ox", "oy", "be", "ar", "gs", "bb", "bt", "bp", "trc", "hrc", "tg", "hg" };
+            "ox", "oy", "shx", "shy", "keyw", "keyh", "keyt", "cgl", "cg2", "rx", "gb", "gt", "ea", "ge", "lock", "lev", "weldAt", "be", "ar", "gs", "bb", "bt", "bp", "trc", "hrc", "tg", "hg" };
         /// <summary>Place of a value in the list. One that is not offered here (a node type or an older node with other members) stands on the nearest size,
         /// not on the first one, which would be the thinnest plate.</summary>
         public int Pick(string val)
@@ -284,11 +286,17 @@ namespace Ook.Steel.Core
         {
             if (Slope == null) return null;
             var (max, slope, up) = Slope(kind, ctx);
+            if (double.IsNaN(max)) return null;   // no beams in this category
             if (max < 0.6) return "Horizontal beams only";
             string s = $"Slope up to {U.F(max)}°";
             if (slope >= 0.5) s += $"; your beam: {U.F(System.Math.Round(slope, 1))}°" + (up == null ? "" : up.Value ? " up from the column" : " down from the column");
             return s;
         }
+        /// <summary>Set by a category (key: the part of the kind before the dot): its types in groups that overlap, chosen at the top of the subtype window (columns
+        /// or posts, Pavel 2026-12-29). Takes: does the group hold this kind; First: the group shown for these members.</summary>
+        public static readonly Dictionary<string, TypeGroups> Groups = new Dictionary<string, TypeGroups>();
+        public sealed class TypeGroups { public string Ask; public string[] Names; public System.Func<string, int, bool> Takes; public System.Func<object, int> First; }
+        public static string Category(string kind) => kind.Split('.')[0];
         public static string Code(string kind) => kind != null && Codes.TryGetValue(kind, out var c) ? c : null;
     }
 }

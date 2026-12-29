@@ -131,7 +131,7 @@ namespace Ook.Steel.Core
                 foreach (var bic in new[] { BuiltInCategory.OST_StructuralColumns, BuiltInCategory.OST_StructuralFraming, BuiltInCategory.OST_StructConnections })
                     foreach (var e in new FilteredElementCollector(doc, v.Id).OfCategory(bic).WhereElementIsNotElementType())
                     {
-                        if (IsWeld(e) || e is FamilyInstance fi && FamilyService.BoltNames.Contains(fi.Symbol?.FamilyName)) continue;
+                        if (IsWeld(e) || e is FamilyInstance fi && FamilyService.IsBolt(fi.Symbol?.FamilyName)) continue;
                         var bb = e.get_BoundingBox(null); if (bb != null) _boxes.Add((e, bb.Min, bb.Max));
                     }
             }
