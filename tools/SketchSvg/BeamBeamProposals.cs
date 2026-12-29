@@ -258,12 +258,54 @@ static class BeamBeamProposals
         s.PlateXY(A, A + 2, Iso.WeldInk, new[] { -A, -A - 0.1, -A + 7, -A, A, A - 7, A, A + 0.1, A - 7, A, -A, -A + 7 }).Plate(-A - 3, -A + 4, -A - 3, -A + 4, -A, A, Iso.WeldInk); return s.ToSketch();
     }
 
+    // ---------------- small posts ----------------
+    static Iso PostTube(double z0, double z1, double a = A) { var s = new Iso(); return s.At().ColumnTube(2 * a, Wt, z0, z1); }
+    /// <summary>Channel post, 160 × 65, its back at y = y1 looking away from the viewer (n = 1) or at y = y1 to the viewer (n = -1).</summary>
+    static void PostU(Iso s, double x0, double y1, int n, double z0, double z1)
+    {
+        double b = 65, t = 6, f = 9, x = x0 + 160, ya = n > 0 ? y1 - b : y1, yb = ya + b, w0 = n > 0 ? y1 - t : y1, w1 = w0 + t;
+        s.At().PlateXY(z0, z1, Iso.Column, n > 0
+            ? new[] { new[] { x0, ya, x0 + f, ya, x0 + f, w0, x0 + f, w1, x0, w1 }, new[] { x0 + f, w0, x - f, w0, x - f, w1, x0 + f, w1 }, new[] { x - f, ya, x, ya, x, w1, x - f, w1, x - f, w0 } }
+            : new[] { new[] { x0, w0, x0 + f, w0, x0 + f, w1, x0 + f, yb, x0, yb }, new[] { x0 + f, w0, x - f, w0, x - f, w1, x0 + f, w1 }, new[] { x - f, w0, x, w0, x, yb, x - f, yb, x - f, w1 } });
+    }
+    static Sketch SideOfPost(bool gusset)
+    {
+        var s = PostTube(-230, 170); TubeSec(s, A + 7, 340); s.Butt(A, A + 7, -A - 1, A + 1, -A - 1, A + 1);
+        if (gusset) s.PlateXZ(-4, 4, Iso.Rib, A, -A - 110, A + 18, -A - 110, A + 110, -A - 18, A + 110, -A, A, -A).WeldZ(A, -4, 7, -7, -A - 110, -A - 8);
+        return s.ToSketch();
+    }
+    static Sketch BeamOnPost() { var s = PostTube(-300, -A - 6); TubeSec(s, -200, 250); s.Butt(-A - 1, A + 1, -A - 1, A + 1, -A - 6, -A); return s.ToSketch(); }
+    static Sketch PostOnBeam() { var s = PostTube(A + 6, 290); TubeSec(s, -200, 250); s.Butt(-A - 1, A + 1, -A - 1, A + 1, A, A + 6); return s.ToSketch(); }
+    static Sketch FrameCorner()
+    {
+        var s = new Iso(); var dark = Ink3.Hex(0x3c3c3c);
+        s.At().PlateXZ(-A, A, Iso.Column, -A, -300, A, -300, A, -A, -A, A).PlateXZ(-A, A, Iso.Beam, A, -A, 330, -A, 330, A, -A, A).Plate(330, 330.5, -A + Wt, A - Wt, -A + Wt, A - Wt, dark);
+        s.PlateXZ(-A - 2, -A, Iso.WeldInk, A - 5, -A, A, -A, A, -A + 5, -A + 5, A, -A, A, -A, A - 5).Plate(-A - 3, -A + 4, -A, A, A - 4, A + 3, Iso.WeldInk); return s.ToSketch();
+    }
+    static Sketch Plated(bool under)
+    {
+        var s = under ? PostTube(-300, -A - 10) : PostTube(A + 10, 290); TubeSec(s, -210, 260); double z0 = under ? -A - 10 : A;
+        s.Plate(-120, 120, -A, A, z0, z0 + 10, Iso.End); foreach (var x in new[] { -88.0, 88 }) s.Bolt('z', x, 0, 0, under ? -A - 10 : A + 10, under ? A : -A, 13);
+        double zw = under ? z0 : z0 + 10; s.WeldY(A, zw, 7, under ? -7 : 7, -A, A).WeldZ(-A, -A, 0.5, -0.5, zw - 1, zw + 1); return s.ToSketch();
+    }
+    /// <summary>Channel beam lapped on the side of a post: the backs touch.</summary>
+    static Sketch Lap(bool channel)
+    {
+        var s = new Iso(); s.At();
+        if (channel) PostU(s, -80, 0, -1, -260, 200); else s.At(0, A, 0).ColumnTube(2 * A, Wt, -260, 200);
+        // the beam in front of the post, its flanges to the viewer
+        s.At(0, 0, 0, 180).BeamU(-300, 170, 70, 140, 58, 9, 6).At(); double b = channel ? 6 : 2 * A;
+        foreach (var x in channel ? new[] { -40.0, 40 } : new[] { -24.0, 24 }) foreach (var z in new[] { -32.0, 32 }) s.Bolt('y', x, 0, z, -6, b, 14); return s.ToSketch();
+    }
+
     public static (string, string, Sketch)[] All => new[]
     {
         ("G", "G1", G1()), ("G", "G3", G3()), ("G", "G4", G4()), ("G", "G5", G5()), ("G", "G6", G6()), ("G", "G7", G7()), ("G", "G8", G8()),
         ("M", "M2", Fish(true)), ("M", "M2b", Fish(false)), ("M", "M4", M4()), ("L", "L1", L1(false)), ("L", "L2", L2()), ("L", "L3", L1(true)), ("N", "N1", Post()),
         ("Q", "Q1", Q1()), ("Q", "Q2", Q2()), ("Q", "Q3", Q3()), ("Q", "Q4", Q4()), ("Q", "Q5", Q5()),
         ("q", "Q1less", Q1Less()), ("q", "Q1ch", Q1Ch()), ("q", "Q1tc", Q1Tc()), ("q", "FinCh", FinCh()), ("q", "Q2i", Q2(true)), ("q", "Q4cleat", Q4Cleat()),
+        ("p", "side", SideOfPost(false)), ("p", "sideg", SideOfPost(true)), ("p", "onpost", BeamOnPost()), ("p", "onbeam", PostOnBeam()), ("p", "corner", FrameCorner()),
+        ("p", "Q6", Plated(true)), ("p", "Q6b", Plated(false)), ("p", "Q7", Lap(false)), ("p", "Q7u", Lap(true)),
     };
     static Cut Low => new Cut { Top = 170, H = 340, X0 = W + 10, Xt = W + 10 };
     public static (string, string, Sketch)[] Variants => new[]
