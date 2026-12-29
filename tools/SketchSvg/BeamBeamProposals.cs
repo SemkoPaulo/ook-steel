@@ -143,22 +143,26 @@ static class BeamBeamProposals
         s.At(); foreach (var z in new[] { 192.0, 90, -90, -192 }) foreach (var y in new[] { -52.0, 52 }) s.Bolt('x', 0, y, z, W + t, -W - t, 22);
         return s.ToSketch();
     }
+    /// <summary>Rigid, as in the textbooks: a plate over the main beam takes the tension, a seat with a rib the compression and the shear; no plate at the web (Pavel 2026-12-29).</summary>
     static Sketch Fish(bool welded)
     {
-        var s = Main(); double e = Clear + (welded ? 190 : 215), w = welded ? 62 : 85;
+        var s = Main(); double e = Clear + (welded ? 190 : 215);
         for (int i = 1; i >= 0; i--)
         {
-            int n = i == 0 ? -1 : 1; Side(s, i); var b = new Cut { X1 = L + 90 }; Beam(s, b, n); Fin(s, n, b, 105, 60, 80, 2, 80);
-            double wb = welded ? 105 : 85, eb = W + 215; s.Plate(W, eb, -wb, wb, b.Bot - 12, b.Bot, Iso.Cover).WeldY(W, b.Bot - 12, 10, -10, -wb, wb);
-            if (welded) s.WeldY(e, Zt, 11, 11, -w, w).Plate(Clear, e, n < 0 ? -w - 11 : w, n < 0 ? -w : w + 11, Zt, Zt + 10, Iso.WeldInk).Plate(W + 25, eb, n < 0 ? -Bs / 2 - 11 : Bs / 2, n < 0 ? -Bs / 2 : Bs / 2 + 11, b.Bot, b.Bot + 10, Iso.WeldInk);
-            else foreach (var y in new[] { -50.0, 50 })
-            {
-                foreach (var x in new[] { e - 165, e - 100, e - 35 }) s.Bolt('z', x, y, 0, Zt - Tf, Zt + 12, 20);
-                foreach (var x in new[] { 115.0, 180 }) s.Bolt('z', x, y, 0, b.Bot + Tf, b.Bot - 12, 20);
-            }
+            int n = i == 0 ? -1 : 1; Side(s, i); var b = new Cut { X1 = L + 90 }; Beam(s, b, n); double z = b.Bot, sx = W + (welded ? 150 : 200);
+            s.Plate(W, sx, -100, 100, z - 16, z, Iso.Cover).PlateXZ(-6, 6, Iso.Rib, W, -In, 55, -In, sx - 25, z - 50, sx - 25, z - 16, W, z - 16)
+             .WeldY(W, z - 16, 9, -9, n < 0 ? -100 : 6, n < 0 ? -6 : 100).WeldZ(W, n * 6, 9, n * 9, -In, z - 26);
+            foreach (var x in welded ? new[] { 110.0 } : new[] { 85.0, 160 }) foreach (var y in new[] { -52.0, 52 }) s.Bolt('z', x, y, 0, z - 16, z + Tf, 20);
+            if (!welded) foreach (var y in new[] { -50.0, 50 }) foreach (var x in new[] { e - 165, e - 100, e - 35 }) s.Bolt('z', x, y, 0, Zt - Tf, Zt + 12, 20);
         }
-        s.At().Plate(-e, e, -w, w, Zt, Zt + 12, Iso.Cover);
-        if (!welded) foreach (var x in new[] { -60.0, 60 }) foreach (var y in new[] { -50.0, 50 }) s.Bolt('z', x, y, 0, Zt - Tfm, Zt + 12, 20);
+        if (!welded) { s.At().Plate(-e, e, -85, 85, Zt, Zt + 12, Iso.Cover); return s.ToSketch(); }
+        // wide at the main beam, narrower to its ends
+        const double w0 = 74, w1 = 48; s.At().PlateXY(Zt, Zt + 14, Iso.Cover, new[] { -e, -w1, -Clear, -w0, Clear, -w0, e, -w1, e, w1, Clear, w0, -Clear, w0, -e, w1 });
+        foreach (int q in new[] { -1, 1 })
+        {
+            s.WeldY(q * e, Zt, q * 11, 11, -w1, w1);
+            s.PlateXY(Zt, Zt + 10, Iso.WeldInk, q > 0 ? new[] { Clear + 8, -w0 - 11, e, -w1 - 11, e, -w1, Clear + 8, -w0 + 1.1 } : new[] { -e, -w1 - 11, -Clear - 8, -w0 - 11, -Clear - 8, -w0 + 1.1, -e, -w1 });
+        }
         return s.ToSketch();
     }
     static Sketch M4()
@@ -205,10 +209,61 @@ static class BeamBeamProposals
         return s.ToSketch();
     }
 
+    // ---------------- small beams: square tubes and channels ----------------
+    const double A = 50, Wt = 5;   // tube 100 × 5
+    static double[][] Walls(double a, double t) { double i = a - t; return new[] { new[] { -a, -a, a, -a, i, -i, -i, -i }, new[] { a, -a, a, a, i, i, i, -i }, new[] { a, a, -a, a, -i, i, i, i }, new[] { -a, a, -a, -a, -i, -i, -i, i } }; }
+    static Iso TubeMain() { var s = new Iso(); return s.At().PlateXZ(-190, 210, Iso.Column, Walls(A, Wt)); }
+    /// <summary>Tube along x from x0 to x1, half size a, its axis at height z.</summary>
+    static void TubeSec(Iso s, double x0, double x1, double a = A, double z = 0) { s.At(0, 0, z, 90).PlateXZ(-x1, -x0, Iso.Beam, Walls(a, Wt)); s.At(); }
+    static void Round(Iso s, double x, double a, double z) => s.At().WeldY(x, z + a, 8, 8, -a, a).WeldZ(x, -a, 8, -8, z - a, z + a);
+    static Sketch Q1() { var s = TubeMain(); TubeSec(s, A + 7, 340); s.Butt(A, A + 7, -A - 1, A + 1, -A - 1, A + 1); return s.ToSketch(); }
+    static Sketch Q1Less() { var s = TubeMain(); TubeSec(s, A, 330, 35, 15); Round(s, A, 35, 15); return s.ToSketch(); }
+    /// <summary>Main channel, its back to the secondary beam.</summary>
+    static Iso ChMain(double h) { var s = new Iso(); s.At(A, 0, 0, 90).BeamU(-210, 230, h / 2, h, 65, 9, 6, Iso.Column); return s.At(); }
+    static Sketch Q1Ch()
+    {
+        var s = ChMain(160); s.At(0, -32, 0).BeamU(A + 7, 360, 80, 160, 65, 9, 6).Butt(A, A + 7, -1, 66, 71, 81).Butt(A, A + 7, -1, 66, -81, -71).Butt(A, A + 7, -1, 7, -71, 71); return s.ToSketch();
+    }
+    static Sketch Q1Tc() { var s = ChMain(160); TubeSec(s, A, 350, 40, 30); Round(s, A, 40, 30); return s.ToSketch(); }
+    static Sketch FinCh()
+    {
+        var s = ChMain(160); s.At(0, 0, 0).BeamU(A + 10, 370, 80, 160, 65, 9, 6).Plate(A, A + 90, -8, 0, -58, 58, Iso.Cover).WeldZ(A, -8, 7, -7, -58, 58);
+        foreach (var z in new[] { -28.0, 28 }) s.Bolt('y', A + 55, 0, z, 6, -8, 14); return s.ToSketch();
+    }
+    static Sketch Q2(bool toI = false)
+    {
+        Iso s; double x = A, z = 0;
+        if (toI) { s = new Iso(); s.At(0, 0, 0, 90).BeamI(-210, 230, 100, 200, 110, 9, 6, Iso.Column); x = 3; z = 30; } else s = TubeMain();
+        double c = toI ? 118 : 160; TubeSec(s, c + 8, c + 200, A, z);
+        s.Plate(x, c - 12, -8, 0, z - 45, z + 45, Iso.Cover).WeldZ(x, -8, 7, -7, z - 45, z + 45).Plate(c, c + 8, -A - 6, A + 6, z - A - 6, z + A + 6, Iso.End).Plate(x + 14, c, 0, 8, z - 42, z + 42, Iso.Cover);
+        foreach (var q in new[] { -22.0, 22 }) s.Bolt('y', (x + c) / 2 + 2, 0, z + q, 8, -8, 14);
+        s.WeldY(c + 8, z + A, 5, 5, -A, A).WeldZ(c + 8, -A, 5, -5, z - A, z + A); return s.ToSketch();
+    }
+    static Sketch Q3()
+    {
+        var s = TubeMain(); TubeSec(s, A + 5, 330); double y = -A;
+        s.Plate(A, A + 6, y - 60, y, -40, 40, Iso.Cover).Plate(A + 6, A + 75, y - 6, y, -40, 40, Iso.Cover).WeldZ(A, y - 60, 7, -7, -40, 40);
+        foreach (var z in new[] { -18.0, 18 }) s.Bolt('y', A + 45, 0, z, y - 6, A, 12); return s.ToSketch();
+    }
+    static Sketch Q4() { var s = TubeMain(); TubeSec(s, -190, 260, A, 2 * A); s.Plate(-A + 4, A - 4, -A - 9, -A, A, A + 9, Iso.WeldInk); return s.ToSketch(); }
+    static Sketch Q4Cleat()
+    {
+        var s = TubeMain(); TubeSec(s, -190, 260, A, 2 * A); s.Plate(-35, 35, -A - 50, -A, A, A + 6, Iso.Cover).Plate(-35, 35, -A - 6, -A, A + 6, A + 75, Iso.Cover)
+            .WeldY(35, A, 7, 7, -A - 50, -A - 6); foreach (var x in new[] { -18.0, 18 }) s.Bolt('y', x, 0, 2 * A - 2, -A - 6, A, 12); return s.ToSketch();
+    }
+    static Sketch Q5()
+    {
+        var s = new Iso(); var dark = Ink3.Hex(0x3c3c3c);
+        s.At().PlateXY(-A, A, Iso.Column, new[] { -A, -A, A, A, A, 330, -A, 330 }).PlateXY(-A, A, Iso.Beam, new[] { -A, -A, 330, -A, 330, A, A, A }).Plate(330, 330.5, -A + Wt, A - Wt, -A + Wt, A - Wt, dark);
+        s.PlateXY(A, A + 2, Iso.WeldInk, new[] { -A, -A - 0.1, -A + 7, -A, A, A - 7, A, A + 0.1, A - 7, A, -A, -A + 7 }).Plate(-A - 3, -A + 4, -A - 3, -A + 4, -A, A, Iso.WeldInk); return s.ToSketch();
+    }
+
     public static (string, string, Sketch)[] All => new[]
     {
-        ("G", "G1", G1()), ("G", "G2", G2()), ("G", "G3", G3()), ("G", "G4", G4()), ("G", "G5", G5()), ("G", "G6", G6()), ("G", "G7", G7()), ("G", "G8", G8()),
-        ("M", "M1", M1()), ("M", "M2", Fish(false)), ("M", "M3", Fish(true)), ("M", "M4", M4()), ("L", "L1", L1(false)), ("L", "L2", L2()), ("L", "L3", L1(true)), ("N", "N1", Post()),
+        ("G", "G1", G1()), ("G", "G3", G3()), ("G", "G4", G4()), ("G", "G5", G5()), ("G", "G6", G6()), ("G", "G7", G7()), ("G", "G8", G8()),
+        ("M", "M2", Fish(true)), ("M", "M2b", Fish(false)), ("M", "M4", M4()), ("L", "L1", L1(false)), ("L", "L2", L2()), ("L", "L3", L1(true)), ("N", "N1", Post()),
+        ("Q", "Q1", Q1()), ("Q", "Q2", Q2()), ("Q", "Q3", Q3()), ("Q", "Q4", Q4()), ("Q", "Q5", Q5()),
+        ("q", "Q1less", Q1Less()), ("q", "Q1ch", Q1Ch()), ("q", "Q1tc", Q1Tc()), ("q", "FinCh", FinCh()), ("q", "Q2i", Q2(true)), ("q", "Q4cleat", Q4Cleat()),
     };
     static Cut Low => new Cut { Top = 170, H = 340, X0 = W + 10, Xt = W + 10 };
     public static (string, string, Sketch)[] Variants => new[]

@@ -230,13 +230,13 @@ namespace Ook.Steel.Core.UI
         public Iso BeamI(double x0, double x1, double top, double h, double b, double tf, double tw, Ink3? c = null) =>
             Extrude(new P3(x0, 0, top - h / 2), Uy, Uz, x1 - x0, ISection(h, b, tf, tw), c ?? Beam, LineOf(c ?? Beam), 1.2);
         /// <summary>Channel beam: web from y = 0 to tw away from the viewer's side, flanges behind it.</summary>
-        public Iso BeamU(double x0, double x1, double top, double h, double b, double tf, double tw) =>
+        public Iso BeamU(double x0, double x1, double top, double h, double b, double tf, double tw, Ink3? c = null) =>
             Extrude(new P3(x0, 0, top - h / 2), Uy, Uz, x1 - x0, new[]
             {
                 new[] { 0, h / 2 - tf, tw, h / 2 - tf, b, h / 2 - tf, b, h / 2, 0, h / 2 },
                 new[] { 0, -h / 2 + tf, tw, -h / 2 + tf, tw, h / 2 - tf, 0, h / 2 - tf },
                 new[] { 0, -h / 2, b, -h / 2, b, -h / 2 + tf, tw, -h / 2 + tf, 0, -h / 2 + tf },
-            }, Beam, LineOf(Beam), 1.2);
+            }, c ?? Beam, LineOf(c ?? Beam), 1.2);
         /// <summary>Plate: a box between two corners; c: colour of its role.</summary>
         public Iso Plate(double x0, double x1, double y0, double y1, double z0, double z1, Ink3 c) => Box(x0, x1, y0, y1, z0, z1, c, LineOf(c), 1.2);
         /// <summary>Plate with any convex outline in the x–z plane, between y0 and y1; points counter-clockwise seen from the viewer.</summary>
