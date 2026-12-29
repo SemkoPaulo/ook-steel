@@ -59,9 +59,9 @@ namespace Ook.Steel.ColumnBase
             return Math.Sqrt(res);
         }
     }
-    public class PAngle { public string Id, Size; public double A, B, T; public P3 Heel, Axis, DirA, DirB; public double Len; public bool Cage; public PAngle Mirror() => this; }
+    public class PAngle { public string Id, Size; public double A, B, T; public P3 Heel, Axis, DirA, DirB; public double Len; public bool Cage; }
     /// <summary>Host: a plate or an angle. P on its upper face.</summary>
-    public class PAnchor { public string Host; public P3 P; public double Grip, Above, Below; public P3 Hook; }
+    public class PAnchor { public string Host; public P3 P; public int D; public double Grip, Above, Below; public P3 Hook; }
     public class PBolt { public string Host; public P3 P, N, Ref; public int D; public double Grip; }
     /// <summary>Host: a plate, an angle or "col". The triangle lies on the face with normal N, on the side Side of the line.</summary>
     public class PWeld { public string Host, What; public P3 Start, Dir, N, Side; public double Len; public int Leg; public bool Site; }
@@ -92,7 +92,7 @@ namespace Ook.Steel.ColumnBase
         public readonly Sec C; public readonly ParamSet P; public readonly string Code; public readonly Layout L = new Layout();
         static readonly P3 X = new P3(1, 0, 0), Y = new P3(0, 1, 0), Z = new P3(0, 0, 1);
         static readonly double[] Sg = { -1, 1 };
-        public Builder(string code, Sec c, ParamSet p) { Code = code; C = c; P = p; }
+        public Builder(string code, Sec c, ParamSet p, double yaw = 0) { Code = code; C = c; P = p; Yaw = yaw; }
 
         // ---------------- sizes ----------------
         double D(string k) => P.D(k);
@@ -107,11 +107,11 @@ namespace Ook.Steel.ColumnBase
         public double WasherT => Drilled ? An.H : An.PlateT;
         public bool LevelNut => P.B("lev") && !Drilled && P.B("grout");
         public double Above => Math.Ceiling(WasherT + An.M * (P.B("lock") ? 2 : 1) + (P.B("lock") ? 0.5 : 0) + Math.Max(4, 1.5 * AnchorSizes.Pitch(Dia)));
-        double Grout => P.B("grout") ? D("gth") : 0;
-        int Kf => P.I("kf"); int Kr => P.I("kfr", P.I("kf"));
+        public double Grout => P.B("grout") ? D("gth") : 0;
+        public int Kf => P.I("kf"); public int Kr => P.I("kfr", P.I("kf"));
         bool Site => P.S("weldAt") == "Site";
-        /// <summary>Rows of anchors along y for each side.</summary>
-        int Count => Math.Max(2, P.I("n", 4));
+        /// <summary>Number of anchors of B4 and B5: rows on both sides of an I, four or eight at a tube.</summary>
+        public int Count => C.Open ? 2 * Math.Max(2, P.I("nr", 2)) : P.B("n8") ? 8 : 4;
         double Sx => D("shx"); double Sy => D("shy");
         double Hx => C.H / 2; double Hy => C.S == Shape.O ? C.H / 2 : C.B / 2;
 
@@ -126,10 +126,10 @@ namespace Ook.Steel.ColumnBase
             }
         }
         /// <summary>Round tube with anchors on a circle: ax is the diameter of the circle.</summary>
-        bool Circle => C.S == Shape.O && (Code == "B4" || Code == "B5" || Code == "B7");
+        public bool Circle => C.S == Shape.O && (Code == "B4" || Code == "B5" || Code == "B7");
         double CircleK => Math.Cos(Math.PI / Count);
         public double PlateL => Circle ? (Code == "B7" ? D("ax") : D("ax") * CircleK) + 2 * D("ex") : Modes(Code, C.S).x == 'A' ? D("ax") + 2 * D("ex") : C.H + 2 * D("ox");
-        public double PlateW => Circle ? PlateL : Modes(Code, C.S).y == 'A' ? (Code == "B5" && C.S == Shape.Q || Code == "B7" && C.S == Shape.Q ? D("ax") - C.H + C.B : D("ay")) + 2 * D("ey") : (C.S == Shape.O ? C.H : C.B) + 2 * D("oy");
+        public double PlateW => Circle ? PlateL : Modes(Code, C.S).y == 'A' ? (Code == "B5" && C.S == Shape.Q && P.B("n8") || Code == "B7" && C.S == Shape.Q ? D("ax") - C.H + C.B : Code == "B7" && P.I("nc") < 2 ? 0 : D("ay")) + 2 * D("ey") : (C.S == Shape.O ? C.H : C.B) + 2 * D("oy");
 
         // ---------------- building blocks ----------------
         PPlate Add(string id, P3 o, P3 u, P3 v, double l, double w, double t, string role, string host = "base") { var p = new PPlate { Id = id, O = o, U = u, V = v, L = l, W = w, T = t, Role = role, Host = host }; L.Plates.Add(p); return p; }
@@ -163,7 +163,7 @@ namespace Ook.Steel.ColumnBase
             {
                 foreach (var s in Sg)
                 {
-                    Weld("column", host, new P3(s * h, -b + C.Cr, z), Y, n, X * s, 2 * (b - C.Cr), leg, site); Weld("column", host, new P3(-h + C.Cr, s * b, z), X, n, Y * s, 2 * (h - C.Cr), leg, site);
+                    Weld("column", host, new P3(s * h, -b + C.Cr, z), Y, n, X * s, 2 * (b - C.Cr), leg, site); if (Code != "B6") Weld("column", host, new P3(-h + C.Cr, s * b, z), X, n, Y * s, 2 * (h - C.Cr), leg, site);
                 }
                 return;
             }
@@ -187,7 +187,7 @@ namespace Ook.Steel.ColumnBase
 
         PAnchor Anchor(double x, double y, double z, double grip, string host, P3? hook = null)
         {
-            var a = new PAnchor { Host = host, P = new P3(x, y, z), Grip = grip, Above = Above, Below = z + D("hef"), Hook = hook ?? (Math.Abs(x) >= Math.Abs(y) ? X * (x > 0 ? -1 : 1) : Y * (y > 0 ? -1 : 1)) };
+            var a = new PAnchor { D = Dia, Host = host, P = new P3(x, y, z), Grip = grip, Above = Above, Below = z + D("hef"), Hook = hook ?? (Math.Abs(x) >= Math.Abs(y) ? X * (x > 0 ? -1 : 1) : Y * (y > 0 ? -1 : 1)) };
             L.Anchors.Add(a); L.At.Add((x, y)); return a;
         }
 
@@ -230,8 +230,9 @@ namespace Ook.Steel.ColumnBase
             else OnBase(z, (-D("ax") / 2, 0), (D("ax") / 2, 0));
         }
         void B2() { double z = Start(); foreach (var i in Sg) foreach (var j in Sg) Anchor(i * D("ax") / 2, (C.Web0 + C.Web1) / 2 + j * D("ay") / 2, z, D("tp"), "base"); }
-        void Corners() { double z = Start(); foreach (var i in Sg) foreach (var j in Sg) OnBase(z, (i * D("ax") / 2, j * D("ay") / 2)); }
-        void OnCircle(double z, double from) { for (int i = 0; i < Count; i++) { double a = from + 2 * Math.PI * i / Count; OnBase(z, (D("ax") / 2 * Math.Cos(a), D("ax") / 2 * Math.Sin(a))); } }
+        void Corner4(double z) { foreach (var i in Sg) foreach (var j in Sg) OnBase(z, (i * D("ax") / 2, j * D("ay") / 2)); }
+        void Corners() => Corner4(Start());
+        void OnCircle(double z, double from) { for (int i = 0; i < Count; i++) { double a = from + 2 * Math.PI * i / Count; OnBase(z, (D("ax") / 2 * Math.Cos(a), D("ax") / 2 * Math.Sin(a))); if (Count == 8) L.Anchors[L.Anchors.Count - 1].Hook = new P3(-Math.Cos(a), -Math.Sin(a), 0); } }
         double[] RowsY() { int m = Math.Max(2, Count / 2); return Enumerable.Range(0, m).Select(i => D("ay") * (i / (m - 1.0) - 0.5)).ToArray(); }
         void B4()
         {
@@ -250,11 +251,15 @@ namespace Ook.Steel.ColumnBase
             double z = Start(Circle && Count == 8), h = D("hr"), t = D("tr"); int k = 0;
             if (Circle)
             {
-                OnCircle(z, Math.PI / Count); double r0 = Math.Sqrt(Hx * Hx - t * t / 4);
+                OnCircle(z, Math.PI / Count); double r0 = Hx;   // the rib touches the tube at its middle, its welds fill the wedges
                 for (int i = 0; i < Count; i++) Rib("rib" + k++, 360.0 * i / Count, r0, PlateL / 2 - r0 - 10, h, 0, t, z);
                 return;
             }
             double lx = PlateL / 2 - Hx - 10;
+            if (C.S == Shape.Q && !P.B("n8"))
+            {
+                Corner4(z); double ly = PlateW / 2 - Hy - 10; Rib("rib0", 0, Hx, lx, h, 0, t, z); Rib("rib1", 180, Hx, lx, h, 0, t, z); Rib("rib2", 90, Hy, ly, h, 0, t, z); Rib("rib3", 270, Hy, ly, h, 0, t, z); return;
+            }
             if (C.S == Shape.Q)
             {
                 double s = D("ap") / 2, dy = (D("ax") - C.H + C.B) / 2, ly = PlateW / 2 - Hy - 10;
@@ -271,14 +276,13 @@ namespace Ook.Steel.ColumnBase
             double z = Start(), t = D("tv"), h = D("hv"), half = PlateL / 2 - 10, tr = D("tr"), rx = D("ax") / 2 - D("rx"), end = PlateW / 2 - 10, lr = end - Hy - t; int k = 0; double c = Kf + 6;
             foreach (var j in Sg)
             {
-                string id = "trav" + k; var o = Y * j; double yo = j * (Hy + t);
-                // from the outer side: N = −X·… points toward the column when U runs along ±x
-                var p = Add(id, new P3(j * half, yo, z), X * -j, Z, 2 * half, h, t, PartRole.Cover); double low = Math.Max(40, h * 0.4), slope = Math.Max(0, half - Hx - 25);
+                string id = "trav" + k; var o = Y * j;
+                var p = Add(id, new P3(j * half, j * Hy, z), X * -j, Z, 2 * half, h, t, PartRole.Cover); double low = Math.Max(40, h * 0.4), slope = Math.Max(0, half - Hx - 25);
                 p.Cut(false, true, slope, h - low); p.Cut(true, true, slope, h - low);
-                Weld("traverse", "base", new P3(-half + 2, yo, z), X, Z, o, 2 * half - 4, Kr);
+                Weld("traverse", "base", new P3(-half + 2, j * (Hy + t), z), X, Z, o, 2 * half - 4, Kr);
                 foreach (var i in Sg)
                 {
-                    double from = Hx + (C.S == Shape.Q ? 0 : 0) + c;   // inside, beside the column
+                    double from = Hx + c;   // inside, beside the column
                     Weld("traverse", "base", new P3(i * from, j * Hy, z), X * i, Z, o * -1, half - 2 - from, Kr);
                     if (C.S == Shape.Q && C.Cr > 0.5) continue;
                     Weld("traverse", id, new P3(i * Hx, j * Hy, z + c), Z, o * -1, X * i, h - c - 2, Kr);
@@ -291,24 +295,34 @@ namespace Ook.Steel.ColumnBase
                 foreach (var i in Sg)
                 {
                     Rib("out" + k + (i < 0 ? "a" : "b"), j > 0 ? 90 : 270, Hy + t, lr, D("hr"), -j * i * rx, tr, z);
-                    foreach (var a in new[] { i }) OnBase(z, (a * D("ax") / 2, j * D("ay") / 2));
+                    OnBase(z, (i * D("ax") / 2, j * D("ay") / 2));
                 }
                 k++;
             }
         }
+        /// <summary>Half the width of the widest chair plate.</summary>
+        public double ChairHalf;
         void B7()
         {
             double z = Start(), h = D("hr"), t = D("tr"), tc = D("tch"), rx = D("rx"); int k = 0; double grip = h + tc + D("tp");
             void Chair(double yaw, double r, double axis, double end, double[] ys)
             {
                 double a = yaw * Math.PI / 180; P3 u = new P3(Math.Cos(a), Math.Sin(a), 0), v = new P3(-Math.Sin(a), Math.Cos(a), 0); P3 Q(double x, double w, double up) => u * x + v * w + Z * up;
-                double m = ys.Max() + rx + t / 2; string id = "chair" + k; int n = 0;
-                foreach (var y in Sg.Select(s => s * m))
-                {
-                    double r1 = C.S == Shape.O ? Math.Sqrt(Math.Max(0, r * r - (m - t / 2) * (m - t / 2))) : r; Rib(id + "r" + n++, yaw, r1, end - r1 - 10, h, y, t, z, false);
-                    foreach (var s in Sg) Weld("chair", id, Q(r + 4, y + s * t / 2, z + h), u, Z * -1, v * s, end - r - 16, Kr);
-                }
-                double w2 = m + t / 2 + 15; Add(id, Q(r, -w2, z + h), u, v, end - r - 8, 2 * w2, tc, PartRole.Cover);
+                double m = ys.Max() + rx + t / 2, w2 = m + t / 2 + 15; string id = "chair" + k; int n = 0;
+                foreach (var g in Sg)
+                    if (C.S == Shape.O)
+                    {
+                        // radial ribs: they meet the tube square to its wall and leave the same room beside the anchor
+                        double f = Math.Asin(Math.Min(0.8, m / axis)), len = (end - 10 - t / 2 * Math.Sin(f)) / Math.Cos(f), f2 = yaw * Math.PI / 180 + g * f; P3 u2 = new P3(Math.Cos(f2), Math.Sin(f2), 0), v2 = new P3(-Math.Sin(f2), Math.Cos(f2), 0);
+                        Rib(id + "r" + n++, yaw + g * f * 180 / Math.PI, r, len - r, h, 0, t, z, false); w2 = Math.Max(w2, len * Math.Sin(f) + t / 2 + 10); double from = (r + t / 2 * Math.Sin(f)) / Math.Cos(f) + Kr + 1;
+                        foreach (var s in Sg) Weld("chair", id, u2 * from + v2 * (s * t / 2) + Z * (z + h), u2, Z * -1, v2 * s, len - 4 - from, Kr);
+                    }
+                    else
+                    {
+                        Rib(id + "r" + n++, yaw, r, end - r - 10, h, g * m, t, z, false);
+                        foreach (var s in Sg) Weld("chair", id, Q(r + Kr + 1, g * m + s * t / 2, z + h), u, Z * -1, v * s, end - r - 14 - Kr, Kr);
+                    }
+                ChairHalf = Math.Max(ChairHalf, w2); Add(id, Q(r, -w2, z + h), u, v, end - r - 8, 2 * w2, tc, PartRole.Cover);
                 if (C.S != Shape.O)
                 {
                     double most = Math.Min(w2, (Math.Abs(yaw % 180) < 1 ? Hy : Hx) - C.Cr); Weld("chair", id, Q(r, -most, z + h + tc), v, Z, u, 2 * most, Kr);
@@ -316,7 +330,7 @@ namespace Ook.Steel.ColumnBase
                 foreach (var y in ys) { var q = Q(axis, y, z + h + tc); Anchor(q.X, q.Y, q.Z, grip, id, u * -1); }
                 k++;
             }
-            double ax = D("ax") / 2, ay = C.Open && C.S == Shape.I ? D("ay") / 2 : 0;
+            double ax = D("ax") / 2, ay = C.S == Shape.I && P.I("nc") > 1 ? D("ay") / 2 : 0;
             foreach (var yaw in new[] { 0.0, 180 }) Chair(yaw, Hx, ax, PlateL / 2, ay > 0 ? new[] { -ay, ay } : new[] { 0.0 });
             if (!C.Open) foreach (var yaw in new[] { 90.0, 270 }) Chair(yaw, Hy, ax - Hx + Hy, PlateW / 2, new[] { 0.0 });
         }
@@ -332,14 +346,14 @@ namespace Ook.Steel.ColumnBase
             L.Bottom = z;
         }
         /// <summary>Face of the post on the side s of the x axis (yaw 0 and 180) or of the y axis (90 and 270): its distance from the axis and half width.</summary>
-        (double r, double half, double mid) Face(double yaw) => Math.Abs(yaw % 180) < 1 ? (Hx, Hy, 0) : (Hy, Hx, 0);
+        (double r, double half) Face(double yaw) => Math.Abs(yaw % 180) < 1 ? (Hx, Hy) : (Hy, Hx);
         static AngleDims Size(string s) => AngleDims.Parse(s);
 
         /// <summary>Angle at a face of the post: one leg up, one on the floor.</summary>
         void Cleat(string id, double yaw, bool weld)
         {
-            var s = Size(P.S("angle")); double a = yaw * Math.PI / 180, la = D("la"); var (r, half, mid) = Face(yaw); P3 u = new P3(Math.Cos(a), Math.Sin(a), 0), v = new P3(-Math.Sin(a), Math.Cos(a), 0);
-            P3 Q(double x, double w, double up) => u * x + v * (w + mid) + Z * up;
+            var s = Size(P.S("angle")); double a = yaw * Math.PI / 180, la = D("la"); var (r, half) = Face(yaw); P3 u = new P3(Math.Cos(a), Math.Sin(a), 0), v = new P3(-Math.Sin(a), Math.Cos(a), 0);
+            P3 Q(double x, double w, double up) => u * x + v * w + Z * up;
             L.Angles.Add(new PAngle { Id = id, Size = s.Name, A = s.A, B = s.B, T = s.T, Heel = Q(r, -la / 2, 0), Axis = v, DirA = Z, DirB = u, Len = la });
             foreach (var y in P.I("na") > 1 ? new[] { -D("ay") / 2, D("ay") / 2 } : new[] { 0.0 }) { var q = Q(r + D("ga"), y, s.T); Anchor(q.X, q.Y, s.T, s.T, id, u * -1); }
             if (!weld) return;
@@ -352,15 +366,18 @@ namespace Ook.Steel.ColumnBase
         {
             L.Bottom = D("gap"); foreach (var (id, yaw) in new[] { ("A1", 0.0), ("A2", 180.0) }) Cleat(id, yaw, !bolted);
             if (!bolted) return;
-            var s = Size(P.S("angle")); int d = P.I("bd", BoltDia); double z = D("zb"); d = BoltDia;
+            var s = Size(P.S("angle")); int d = BoltDia; double z = D("zb");
             var ys = P.I("nb") > 1 ? new[] { -D("pb") / 2, D("pb") / 2 } : new[] { 0.0 };
             if (C.S == Shape.Q) { foreach (var y in ys) L.Bolts.Add(new PBolt { Host = "A1", P = new P3(Hx + s.T, y, z), N = X, Ref = Z, D = d, Grip = C.H + 2 * s.T }); return; }
             foreach (var (id, i) in new[] { ("A1", 1.0), ("A2", -1.0) })
                 foreach (var y in C.S == Shape.U ? new[] { C.Web1 + D("gb") } : ys.Length > 1 ? ys : new[] { C.Web1 + D("gb") })
-                    L.Bolts.Add(new PBolt { Host = id, P = new P3(i * (Hx + s.T), y, z), N = X * i, Ref = Z, D = d, Grip = s.T + C.TfAt(Math.Max(0, Math.Abs(y) - C.Web1)) });
+                    L.Bolts.Add(new PBolt { Host = id, P = new P3(i * (Hx + s.T), y, z), N = X * i, Ref = Z, D = d, Grip = s.T + FlangeT() });
         }
         public int BoltDia => int.TryParse(P.S("bolt", "M12").TrimStart('M'), out var d) ? d : 12;
-        public double Yaw => P.S("side") == "Right" ? 0 : P.S("side") == "Left" ? 180 : P.S("side") == "Back" ? 90 : 270;
+        /// <summary>V4, V6: the side of the post with the angle, or the slab: 0 = +x, 90 = +y… (degrees).</summary>
+        public readonly double Yaw;
+        /// <summary>Flange under a bolt; tapered: at the thickest point of the nut, where it bears.</summary>
+        double FlangeT() => C.TfAt(Math.Max(0, (C.S == Shape.U ? D("gb") : D("pb") / 2 - C.Web1) - (C.Tf - C.TfTip > 0.05 ? AnchorSizes.All[BoltDia].D2 / 2 : 0)));
         void V4() { L.Bottom = D("gap"); Cleat("A1", Yaw, true); }
         void V5()
         {
@@ -368,7 +385,7 @@ namespace Ook.Steel.ColumnBase
             void Up(string id, double y, double s)
             {
                 // s: the side away from the post
-                Add(id, new P3(s * w / 2, y + s * t, z), X * -s, Z, w, h, t, PartRole.Cover);
+                Add(id, new P3(s * w / 2, y, z), X * -s, Z, w, h, t, PartRole.Cover);
                 Weld("upright", "base", new P3(-w / 2 + 2, y + s * t, z), X, Z, Y * s, w - 4, Kr); if (D("gap") > Kr + 1) Weld("upright", "base", new P3(-w / 2 + 2, y, z), X, Z, Y * -s, w - 4, Kr);
             }
             var zs = Enumerable.Range(0, Math.Max(1, P.I("rows"))).Select(i => z + D("zb") + i * D("pz")).ToArray(); var xs = P.I("nb") > 1 ? new[] { -D("pb") / 2, D("pb") / 2 } : new[] { 0.0 };
@@ -386,7 +403,7 @@ namespace Ook.Steel.ColumnBase
         /// <summary>Post before the edge of a slab whose top is at z = 0; the slab lies on the side Yaw.</summary>
         void V6()
         {
-            var s = Size(P.S("angle")); double a = Yaw * Math.PI / 180, la = D("la"); var (r, half, _) = Face(Yaw); P3 u = new P3(Math.Cos(a), Math.Sin(a), 0), v = new P3(-Math.Sin(a), Math.Cos(a), 0); int d = BoltDia;
+            var s = Size(P.S("angle")); double a = Yaw * Math.PI / 180, la = D("la"); var (r, half) = Face(Yaw); P3 u = new P3(Math.Cos(a), Math.Sin(a), 0), v = new P3(-Math.Sin(a), Math.Cos(a), 0); int d = BoltDia;
             P3 Q(double x, double w, double up) => u * x + v * w + Z * up;
             if (C.S != Shape.Q)
             {
@@ -395,7 +412,7 @@ namespace Ook.Steel.ColumnBase
                 // along v: the flanges are the same on both sides of an I; a channel opens toward +y
                 double sy = Math.Abs(Yaw) < 1 ? 1 : -1; var ys = C.S == Shape.U ? new[] { sy * (C.Web1 + D("gb")) } : new[] { -D("pb") / 2, D("pb") / 2 };
                 foreach (var y in ys) for (int i = 0; i < Math.Max(1, P.I("rows")); i++)
-                    { var q = Q(r + s.T, y, D("zb") + i * D("pz")); L.Bolts.Add(new PBolt { Host = "A1", P = q, N = u, Ref = Z, D = d, Grip = s.T + C.TfAt(Math.Max(0, Math.Abs(y) - Math.Abs(C.Web1))) }); }
+                    { var q = Q(r + s.T, y, D("zb") + i * D("pz")); L.Bolts.Add(new PBolt { Host = "A1", P = q, N = u, Ref = Z, D = d, Grip = s.T + FlangeT() }); }
                 return;
             }
             // tube: an angle on each side wall runs back over the slab
@@ -422,7 +439,8 @@ namespace Ook.Steel.ColumnBase
         {
             if (!CageFits) return;
             var s = Size(P.S("cgl")); double d = Dia, x0 = L.At.Min(p => p.x) - d / 2, x1 = L.At.Max(p => p.x) + d / 2, y0 = L.At.Min(p => p.y) - d / 2, y1 = L.At.Max(p => p.y) + d / 2, hef = D("hef"); int k = 0;
-            foreach (var z in P.I("cgn") > 1 ? new[] { -60.0, -Math.Max(200, hef - 60) } : new[] { -Math.Max(60, hef - 60 - s.A * 2) })
+            double low = -Math.Max(30, hef - An.M - 20 - 2 * s.A);   // clear of the plates and nuts at the lower ends
+            foreach (var z in P.B("cg2") && low < -60 - 2 * s.A - 50 ? new[] { -60.0, low } : new[] { low })
             {
                 // along x outside the rows, along y below them
                 void Bar(P3 heel, P3 axis, P3 outw, double len) => L.Angles.Add(new PAngle { Id = "cage" + k++, Size = s.Name, A = s.A, B = s.B, T = s.T, Heel = heel, Axis = axis, DirA = Z * -1, DirB = outw, Len = len, Cage = true });
