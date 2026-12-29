@@ -30,7 +30,7 @@ namespace Ook.Steel.BeamBeam
             else if (meet == Meet.Over && second == null) throw new OokException("Two beams are needed that meet end to end over the main beam.");
             else j = JointGeo.Of(a, b, meet, second);
             var d = this; Code = code; J = j; var alt = JointRules.Turns(code) ? j.Other : null; string no = JointRules.Refuse(code, j), no2 = alt == null ? "" : JointRules.Refuse(code, alt);
-            if (no != null && no2 != null) throw no.Contains("° ≤") || no.StartsWith("Only for members at right angles") ? new FixableException(no, "angle", no.Contains("≤") ? 2 : 1) : new OokException(no); if (no != null) d.J = alt; else if (alt != null && no2 == null) d.Alt = alt;
+            if (no != null && no2 != null) throw JointRules.Told(no, a.Post || b.Post); if (no != null) d.J = alt; else if (alt != null && no2 == null) d.Alt = alt;
             if (d.Alt != null) { if (d.J.M.Post != d.Alt.M.Post) { d.Run0 = d.J.M.Post ? "Post" : "Beam"; d.Run1 = d.J.M.Post ? "Beam" : "Post"; } }
             return d;
         }
@@ -53,6 +53,13 @@ namespace Ook.Steel.BeamBeam
         public static bool Both(string code) => code[0] == 'G' || code[0] == 'M' || code == "L2";
         /// <summary>Types with a post, offered by Beam to Column as well.</summary>
         public static readonly string[] WithPost = { "Q1", "Q5", "Q6", "Q7", "N1" };
+        /// <summary>A reason that is worth telling when no type fits at all (Flow.NoFit); beside a column the reasons of Beam to Column are the ones to tell.</summary>
+        internal static OokException Told(string no, bool post)
+        {
+            if (no.StartsWith("For a beam at a column", StringComparison.Ordinal)) return new FixableException(no, "column"); if (post) return new OokException(no);
+            if (no.Contains("° ≤") || no.StartsWith("Only for members at right angles", StringComparison.Ordinal)) return new FixableException(no, "angle", no.Contains("° ≤") ? 2 : 1);
+            return no.EndsWith("not supported in this category.", StringComparison.Ordinal) ? new FixableException(no, "section") : new OokException(no);
+        }
         static bool Slanted(string code) => code == "G1" || code == "G4" || code == "G8";
         static readonly List<string> Thick = new[] { 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 35, 40 }.Select(x => x.ToString()).ToList();
 
@@ -61,7 +68,7 @@ namespace Ook.Steel.BeamBeam
         {
             Sec m = j.M.C, c = j.S.C; bool q = Small(code), square = Math.Abs(j.Skew) < 0.51 && Math.Abs(j.Slope) < 0.51;
             if (m.S == Shape.O || c.S == Shape.O) return "Round tubes are not supported in this category."; if (m.Pair || c.Pair) return "Built-up or lipped sections are not supported in this category.";
-            if (!square && !Slanted(code)) return $"Only for members at right angles: here {F(j.Skew)}° in plan, {F(j.Slope)}° in slope. For sloped or skew beams use G1, G4 or G8.";
+            if (!square && !Slanted(code)) return $"Only for members at right angles: here {F(j.Skew)}° in plan, {F(j.Slope)}° in slope." + (j.M.Post || j.S.Post ? "" : " For sloped or skew beams use G1, G4 or G8.");
             if (Math.Abs(j.Skew) > 45.5) return $"Angle in plan {F(Math.Abs(j.Skew))}° ≤ 45°"; if (Math.Abs(j.Slope) > 30.5) return $"Slope {F(Math.Abs(j.Slope))}° ≤ 30°";
             var s = new Side(0, j.S); var x = new JBuilder(code, j, new ParamSet()); bool flat = x.Flat(s);
             if (j.M.Post && (code[0] == 'G' || code[0] == 'M')) return "For a beam at a column use Beam to Column."; if (code == "Q6" && j.M.Post && c.S == Shape.I) return "For an I beam at a column use the end plates of Beam to Column.";
@@ -255,7 +262,7 @@ namespace Ook.Steel.BeamBeam
                     Pick("Plate", "tp", "Plate thickness", Thick, "tp"); L.Add(FieldDef.Size("Plate", "info_L", "Plate length", "L", null, "e1", "ay")); Fld("Plate", "bw2", "Plate width", "W"); Size(); Fld("Bolts", "ay", "Bolt spacing along the main member", "p1"); if (code == "Q6" && (m.S == Shape.Q || j.MWeb)) Count("Bolts", "nb", "Bolts in a row");
                     { var f = Fld("Bolts", "g", m.S == Shape.U && !j.MWeb ? "Bolts from the web of the main beam" : "Bolt spacing across the main member", "p2"); } Fld("Bolts", "e1", "Bolt to plate edge", "e1"); if (code == "N1") { Tick("Ribs", "ribM", "Ribs in the main beam"); Pick("Ribs", "tr", "Rib thickness", Thick, "tr", "ribM"); } break;
                 case "Q1": if (Upright(j) || jd.Alt != null && Upright(jd.Alt)) { Tick("Gusset", "gus", "Gusset below the beam"); Fld("Gusset", "hg", "Gusset length", "h", "gus"); Pick("Gusset", "tg", "Gusset thickness", Thick, "tg", "gus"); } if (jd.Alt != null || Ends(j)) Fld("Members", "ovm", "Main member beyond the other one", "o"); break;
-                case "Q2": Pick("Plate", "tp", "Plate thickness", Thick, "tp"); L.Add(FieldDef.Size("Plate", "info_H", "Plate width", "b", null, "rows", "p1", "e1")); Fld("Plate", "lc", "Cap plate from the main member", "L1"); Fld("Plate", "gap", "Gap at the plate ends", "g"); Pick("Cap plate", "tt2", "Tongue plate thickness", Thick, "tt"); Pick("Cap plate", "tc2", "Cap plate thickness", Thick, "tc"); Fld("Cap plate", "ov", "Cap plate beyond the tube", "o"); Size(); Count("Bolts", "rows", "Number of bolt rows"); Fld("Bolts", "p1", "Pitch", "p1"); Fld("Bolts", "e1", "Bolt to plate edge (across)", "e1"); Fld("Bolts", "e2", "Bolt to plate edge (along)", "e2"); break;
+                case "Q2": Pick("Plate", "tp", "Plate thickness", Thick, "tp"); L.Add(FieldDef.Size("Plate", "info_H", "Plate width", "b", null, "rows", "p1", "e1")); Fld("Plate", "lc", "End cap from the main member", "L1"); Fld("Plate", "gap", "Gap at the plate ends", "g"); Pick("End cap", "tt2", "Tongue plate thickness", Thick, "tt"); Pick("End cap", "tc2", "End cap thickness", Thick, "tc"); Fld("End cap", "ov", "End cap beyond the tube", "o"); Size(); Count("Bolts", "rows", "Number of bolt rows"); Fld("Bolts", "p1", "Pitch", "p1"); Fld("Bolts", "e1", "Bolt to plate edge (across)", "e1"); Fld("Bolts", "e2", "Bolt to plate edge (along)", "e2"); break;
                 case "Q3": case "Q4":
                     if (code == "Q4") Tick("Members", "blt", "Angle and bolts instead of welds"); if (!u && !(code == "Q3" && Math.Abs(j.Up.Y) > 0.5)) Pick("Angle", "side", "Side with the angle", new List<string> { "Right", "Left" });
                     Pick("Angle", "angle", "Angle", AngleFamily.Equal.Where(a => a.A >= 40 && a.A <= 120).Select(a => a.Name).ToList(), "A"); L.Add(FieldDef.Size("Angle", "info_H", "Angle length", "L", null, "e1", "p1")); if (code == "Q3") Fld("Angle", "gap", "Gap from the main member", "g"); Size(); Count("Bolts", "nb", "Number of bolts"); Fld("Bolts", "p1", "Pitch", "p1"); Fld("Bolts", "e1", "Bolt to the end of the angle", "e1"); Fld("Bolts", "wb", "Bolts from the heel", "w1"); break;
@@ -267,7 +274,7 @@ namespace Ook.Steel.BeamBeam
             }
             if (code != "Q1" && code != "Q5") Info("Bolts", "info_boltL", "Bolt length");
             if (notch) Fld("Notches", "dnt", "Top notch depth", "dt"); if (low) Fld("Notches", "dnb", "Bottom notch depth", "db"); if (notch || low) Fld("Notches", "nl", "Beam clear of the main flange", "c");
-            if (code != "G6") { Tick("Welds", "welds", "Build welds"); Fld("Welds", "kf", code == "Q2" ? "Weld leg, cap plate" : code == "M2" ? "Weld leg, top plate" : code == "N1" || code == "Q6" || code == "Q1" ? "Weld leg, member" : code[0] == 'L' ? "Weld leg, ribs" : code == "M4" ? "Weld leg, stub and end plates" : "Weld leg", "kf1"); string second = code == "Q2" ? "Weld leg, plates" : code == "G7" || code == "M2" ? "Weld leg, seat" : code == "N1" ? "Weld leg, ribs" : code == "Q1" ? "Weld leg, gusset" : null; if (code == "Q1" && L.All(f => f.Key != "gus")) second = null; if (second != null) Fld("Welds", "kfr", second, "kf2", code == "Q1" ? new[] { "gus" } : code == "N1" ? new[] { "ribM" } : new string[0]); Pick("Welds", "weldAt", "Weld type", new List<string> { "Shop", "Site" }, "", "welds"); }
+            if (code != "G6") { Tick("Welds", "welds", "Build welds"); Fld("Welds", "kf", code == "Q2" ? "Weld leg, end cap" : code == "M2" ? "Weld leg, top plate" : code == "N1" || code == "Q6" || code == "Q1" ? "Weld leg, member" : code[0] == 'L' ? "Weld leg, ribs" : code == "M4" ? "Weld leg, stub and end plates" : "Weld leg", "kf1"); string second = code == "Q2" ? "Weld leg, plates" : code == "G7" || code == "M2" ? "Weld leg, seat" : code == "N1" ? "Weld leg, ribs" : code == "Q1" ? "Weld leg, gusset" : null; if (code == "Q1" && L.All(f => f.Key != "gus")) second = null; if (second != null) Fld("Welds", "kfr", second, "kf2", code == "Q1" ? new[] { "gus" } : code == "N1" ? new[] { "ribM" } : new string[0]); Pick("Welds", "weldAt", "Weld type", new List<string> { "Shop", "Site" }, "", "welds"); }
             if (code == "Q4" || code == "Q7") foreach (var f in L) { bool weld = f.Group == "Welds"; if (code == "Q4" ? !weld && f.Key != "blt" && f.Group != "Members" : f.Kind != FieldKind.Info && f.Key != "blt") f.Needs = (f.Needs ?? new string[0]).Concat(new[] { weld ? "!blt" : "blt" }).ToArray(); }
             return L;
         }
@@ -279,7 +286,7 @@ namespace Ook.Steel.BeamBeam
         {
             Turn(jd, p); var x = Of(code, jd, p); var l = x.Make(); var L = l.Checks; var j = x.J; Sec c = j.S.C; int d = x.Dia; void Rule(bool ok, Severity s, string t) => L.Add(Check.Rule(ok, s, t));
             p["info_members"] = $"{j.M.Name} / {j.S.Name}"; if (j.S2 != null) p["info_beam2"] = j.S2.Name;
-            foreach (var (key, min, max) in new[] { ("rows", 1, 12), ("cols", 1, 4), ("nb", 1, code == "Q6" ? 2 : 4), ("nt", 1, 6), ("frows", 1, 12) }) if (p.ContainsKey(key)) Rule(p.I(key) >= min && p.I(key) <= max, Severity.Error, $"Number of bolts or rows {p.I(key)}: {min} to {max}");
+            foreach (var (key, min, max) in new[] { ("rows", 1, 12), ("cols", 1, 4), ("nb", 1, code == "Q6" ? 2 : 4), ("nt", 1, 6), ("frows", 1, 12) }) if (p.ContainsKey(key)) Rule(p.I(key) >= min && p.I(key) <= max, Severity.Error, $"Number of bolts or rows {p.I(key)}: {min}…{max}");
             PPlate Get(string id) => l.Plates.FirstOrDefault(q => q.Id == id); void Put(string k, double v) => p[k] = U.F(Math.Round(v, 2));
             switch (code)
             {
@@ -300,8 +307,8 @@ namespace Ook.Steel.BeamBeam
                 if (code == "G6") { var a = AngleDims.Parse(p.S("angle")); Detailing.EdgeMin(L, "Bolt to the edge of the angle", a.A - Math.Max(p.D("wb"), p.D("wc")), d, Detailing.Rolled); } if (code == "Q3" || code == "Q4" && l.Angles.Count > 0) { var a = AngleDims.Parse(p.S("angle")); Detailing.EdgeMin(L, "Bolt to the edge of the angle", a.A - p.D("wb"), d, Detailing.Rolled); }
                 if (code == "G5" || code == "M4") Detailing.Pitch(L, "Gauge", p.D("g"), d, true, 99, false); if (code == "M4") { Detailing.EdgeMin(L, "Bolt to the plate side", (p.D("bj") - p.D("g")) / 2, d); if (p.B("below")) Detailing.EdgeMin(L, "Lowest bolt to the plate edge", p.D("ovb") - p.D("mx"), d); }
                 if ("G1 G3 G4 G8".Contains(code)) Detailing.PinnedPlate(L, p.D("tp"), d); if (code == "G5") Rule(p.D("tp") <= 0.6 * d + 0.01, Severity.Warning, $"Thin end plate t = {F(p.D("tp"))} ≤ 0.6d = {F(0.6 * d)} (rotation capacity of a pinned joint)");
-                if (p.ContainsKey("gap") && code[0] == 'G') Rule(p.D("gap") >= 5, Severity.Warning, $"Gap {F(p.D("gap"))} ≥ 5 (erection)");
-                Rule(Room(x, l, out string beside) is var free && free >= 0.5, Severity.Error, $"Nuts and washers clear of {beside}: {F(free)} ≥ 0.5");
+                if (p.ContainsKey("gap") && code[0] == 'G') Rule(p.D("gap") >= 5, Severity.Warning, $"Gap at the beam end {F(p.D("gap"))} ≥ 5 for erection");
+                Rule(Room(x, l, out string beside) is var free && free >= 0.5, Severity.Error, $"{(beside == "each other" ? "Nuts and washers clear of each other" : "Nuts and washers clear of " + beside)}: {F(free)} ≥ 0.5");
             }
             return L;
         }

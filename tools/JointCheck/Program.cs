@@ -133,7 +133,7 @@ static class Program
 
     static int Main(string[] args)
     {
-        string only = args.FirstOrDefault(a => JointRules.Codes.Contains(a)), part = args.FirstOrDefault(a => a != only && a[0] != '-' && !a.EndsWith(".html")); bool verbose = args.Contains("-v"); int runs = 0, wrong = 0, notes = 0; string html = args.FirstOrDefault(a => a.EndsWith(".html")); var why = new Dictionary<string, int>();
+        string only = args.FirstOrDefault(a => JointRules.Codes.Contains(a)), part = args.FirstOrDefault(a => a != only && !a.StartsWith("-") && !a.EndsWith(".html")); bool verbose = args.Contains("-v"); int runs = 0, wrong = 0, notes = 0; string html = args.FirstOrDefault(a => a.EndsWith(".html")); var why = new Dictionary<string, int>();
         foreach (var code in JointRules.Codes.Where(c => only == null || c == only))
         {
             int r0 = runs, w0 = wrong, n0 = notes, no = 0; var reasons = new Dictionary<string, int>(); var fails = new Dictionary<string, (int n, string first)>(); long most = 0;
@@ -153,6 +153,14 @@ static class Program
                 Look("", p0); foreach (var t in new[] { "blt", "gus", "side" }) if (fields.Any(f => f.Key == t)) { var q = new ParamSet(p0); if (t == "side") q[t] = "Left"; else q.Set(t, !p0.B(t)); Look(" " + t, q); } if (d.Alt != null) { var q = new ParamSet(p0) { ["run"] = d.Run1 }; Look(" run", q); }
             }
             Console.WriteLine($"{code}: {runs - r0} layouts, {wrong - w0} with geometry faults, {notes - n0} with failed checks, {no} refused, slowest {most} ms"); foreach (var f in fails.OrderByDescending(f => f.Value.n).Take(verbose ? 99 : 8)) Console.WriteLine($"     {f.Value.n} × {f.Value.first}"); if (only != null) foreach (var r in reasons) Console.WriteLine($"     refused {r.Value} × {r.Key}");
+        }
+        if (args.Contains("-lang"))
+        {
+            // everything a user can read here, in Russian: Latin words that are left are not translated (the four files have the same English side)
+            var texts = new HashSet<string>(Plugin.Types.SelectMany(t => new[] { t.Title, t.Description })); string Plain(string t) => System.Text.RegularExpressions.Regex.Replace(t, @"\d+([.,]\d+)?", "7");
+            foreach (var code in JointRules.Codes.Where(c => only == null || c == only)) foreach (var k in Cases(code).Where((k, i) => i % 3 == 0))
+                try { var d = JointData.Of(code, k.A, k.B, k.C); var p = JointRules.Defaults(code, d); foreach (var f in JointRules.Fields(code, d)) { texts.Add(f.Label); texts.Add(f.Group); } foreach (var c in JointRules.Evaluate(code, d, p)) { texts.Add(c.Text); if (c.Text.IndexOfAny("≥≤".ToCharArray()) > 0) texts.Add("Not met: " + Check.Negate(c.Text)); } } catch (OokException ex) { texts.Add(ex.Message); }
+            Lang.Set("ru"); var once = new HashSet<string>(); foreach (var t in texts.OrderBy(t => t)) { var r = Lang.T(t); if (once.Add(Plain(r)) && System.Text.RegularExpressions.Regex.IsMatch(r.Replace("Beam to Column", ""), "[A-Za-z]{3,}(?<!SCI|DIN|DBN|min|max|Tab|SHS|RHS|IPE|HEA|HEB|UPN|UPE)")) Console.WriteLine(t + "   →   " + r); } return 0;
         }
         if (html != null)
         {

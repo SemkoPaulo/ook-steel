@@ -127,3 +127,11 @@ for x in (20,76): L(d,[(x,44),(x,90)],BOLT,5); R(d,[x-7,49,x+7,56],BOLT,0)
 R(d,[41,2,55,56],COLW); R(d,[31,2,41,56],COLF); R(d,[55,2,65,56],COLF)
 R(d,[10,56,86,66],PLT)
 save(im,'column-base')
+
+# Beam to beam: section of the main beam, the secondary beam with a notched flange on a red fin plate with two bolts
+im,d=new()
+R(d,[14,12,26,84],COLW); R(d,[2,2,38,12],COLF); R(d,[2,84,38,94],COLF)
+P(d,[(29,20),(45,20),(45,12),(94,12),(94,58),(29,58)],BMW); R(d,[45,2,94,12],BMF); R(d,[29,58,94,68],BMF)
+R(d,[26,22,56,54],PLT)
+for y in (30,46): O(d,44,y,4.5,BOLT,0)
+save(im,'beam-to-beam')

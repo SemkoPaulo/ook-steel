@@ -24,7 +24,7 @@ namespace Ook.Steel.BeamBeam
             new JointNode("L3", "Beam hung under the main beam", "Pinned. The secondary beam hangs under the main one on bolts through the flanges; ribs in both beams. For crane runways, pipes and light hung beams."),
             new JointNode("N1", "Post on a beam", "Pinned. A post on a base plate with four bolts through the flange of the beam, ribs in the beam under the flanges of the post."),
             new JointNode("Q1", "Welded end to face", "Rigid. The end of one member is welded all round to the face of the other. The simplest joint of small tubes and channels; under a beam at a post a gusset can be added."),
-            new JointNode("Q2", "Fin plate and end cap with a tongue", "Pinned. A cap plate with a tongue closes the end of the tube, bolted to a fin plate on the main member. Bolted on site, the tube stays closed."),
+            new JointNode("Q2", "Fin plate and end cap with a tongue", "Pinned. An end cap with a tongue closes the end of the tube, bolted to a fin plate on the main member. Bolted on site, the tube stays closed."),
             new JointNode("Q3", "Angle at the side", "Pinned. An angle welded to the main member, the secondary one bolted to it from the side. For tubes the bolts go through both walls."),
             new JointNode("Q4", "Tube lying on a tube", "Pinned. One member lies on the other, welded along the sides or fixed with an angle and bolts."),
             new JointNode("Q5", "Mitred corner", "Rigid. Two tubes of one size cut at 45° and welded all round. For frames, gates and railings."),

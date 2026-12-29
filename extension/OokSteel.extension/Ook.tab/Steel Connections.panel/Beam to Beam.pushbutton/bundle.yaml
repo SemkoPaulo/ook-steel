@@ -1,0 +1,8 @@
+title: "Beam to\nBeam"
+tooltip:
+  en_us: "Create a connection of two beams, or of a small post with a beam: tubes, channels and I sections. Click the two members (any order), then choose the connection type and its sizes. For many connections at once, box-select the members first. Ctrl+Z undoes it."
+  ru: "Создать узел двух балок или небольшой стойки с балкой: трубы, швеллеры, двутавры. Щёлкните два элемента (в любом порядке), затем выберите тип узла и размеры. Чтобы сделать много узлов сразу, сначала выделите элементы рамкой. Ctrl+Z отменяет."
+  de_de: "Anschluss zweier Träger oder eines kleinen Pfostens an einen Träger erstellen: Hohlprofile, U- und I-Profile. Die beiden Bauteile anklicken (beliebige Reihenfolge), dann Anschlusstyp und Maße wählen. Für viele Anschlüsse auf einmal die Bauteile vorher mit einem Rahmen auswählen. Strg+Z macht es rückgängig."
+  fr_fr: "Créer un assemblage de deux poutres ou d'un petit potelet avec une poutre : tubes, profilés en U et en I. Cliquez les deux éléments (dans n'importe quel ordre), puis choisissez le type et ses dimensions. Pour plusieurs assemblages à la fois, sélectionnez d'abord les éléments par une fenêtre. Ctrl+Z annule."
+  pl: "Utwórz połączenie dwóch belek albo małego słupka z belką: rury, ceowniki i dwuteowniki. Kliknij dwa elementy (w dowolnej kolejności), potem wybierz typ połączenia i wymiary. Aby utworzyć wiele połączeń naraz, najpierw zaznacz elementy ramką. Ctrl+Z cofa."
+author: "Instagram: @semko_paulo"
