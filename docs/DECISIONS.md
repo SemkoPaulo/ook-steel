@@ -772,3 +772,12 @@ NOT run: v128 in Revit 2022 with a model (only BreakLineFix), 2023–2026; panel
 - Looked for the same elsewhere: `UiFields` rule 7 types a number 2.5 times larger + 100 (rows + 8) into every number field and compares what the field shows and what the model takes.
 - Kept on purpose: the guard against slips of the pen ("is far too large": more than 1000 mm and more than 10 times the usual size, more than 20 rows and 10 times the usual number). Such a number cannot be built.
 - Run in Revit 2027: 37 types, 4068 tests, none failed; every maximum still shown has a check as its reason. Windows only, no long plate was built in the model. T types and K nodes are not opened by `UiFields` yet. Published on GitHub 26 Dec (4e5cb5d).
+
+## Column bases (2026-12-29, branch claude/project-thread-1fhzsx, not run in Revit yet)
+- Types B1-B7 (columns; B1, B3, B4, B5 for posts too) and V1-V6 (posts), project `src/Ook.Steel.ColumnBase`. Pavel approved the cards 29 Dec 11:37 Kyiv; V6 = post past the slab edge.
+- `BaseLayout` makes the list of parts without Revit types, `BaseRules` the defaults and checks, `BaseNode` builds. `tools/BaseCheck` checks 488 layouts for clashes outside Revit; run it after any change of sizes.
+- One-member connections: `FlowSingle.cs`; `Registry.Groups` gives the row Columns / Posts. Hooks of Registry are single functions: `ColumnBase/Plugin.cs` wraps them, BeamColumn has to register first (Loader).
+- The column is shortened from below (`ColumnBottom`), never moved; a foundation that hangs on it must stay (else a void cuts the column).
+- Sizes: SNiP 2.09.03 (manual, table 4) for depth, spacing, edge = warnings; SCI P460 for four anchors, 175 mm spacing, plate thickness, hole d+6. B2 is recommended from a depth of 390 only (P460: about 406), B3 below that. One angle alone (V4, V6) gets two anchors.
+- Not modelled: bars of the embedded plate (V1), taper washers, grout holes, welds of washers to the plate. No strength calculation.
+- Revit test command: `BaseTest [codes=] [size=] [min=] [samples]`. Then `UiFields B1,...,V6`.

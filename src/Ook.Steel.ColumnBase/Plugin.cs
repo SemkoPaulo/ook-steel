@@ -9,7 +9,7 @@ namespace Ook.Steel.ColumnBase
     {
         public static readonly BaseNode[] Types = {
             new BaseNode("B1", "Base plate with 2 anchors", "Pinned. Base plate welded round the column end, two anchors in one line. The simplest base for light columns; the column has to be held until the grout sets."),
-            new BaseNode("B2", "Base plate, 4 anchors inside the profile", "Pinned. Four anchors between the flanges: a small plate, and the column stands safely while it is erected. The usual base for I sections."),
+            new BaseNode("B2", "Base plate, 4 anchors inside the profile", "Pinned. Four anchors between the flanges: a small plate, and the column stands safely while it is erected. For I sections from about 400 deep."),
             new BaseNode("B3", "Base plate, 4 anchors outside", "Pinned. Four anchors in the corners of the plate, outside the column. For tubes and for I sections too shallow for anchors between the flanges."),
             new BaseNode("B4", "Thick base plate without ribs", "Rigid. A thick plate takes the moment by bending, 4 to 8 anchors outside the column. Little welding; the plate thickness has to be calculated."),
             new BaseNode("B5", "Base plate with ribs", "Rigid. Ribs between the anchors stiffen the plate, so it can be thinner. More welding than B4."),
@@ -64,7 +64,7 @@ namespace Ook.Steel.ColumnBase
                 if (all.TryGetValue("V6", out var v6) && ctxOf(v6) is BaseCtx e && !double.IsNaN(e.SlabEdge) && e.Now < -20) First(("V6", true, "the post runs past the edge of a slab"));
             }
             else
-                First(("B2", s.S == Shape.I, "small plate, stands safely during erection (SCI P460)"), ("B3", true, "four anchors, stands safely during erection (SCI P460)"));
+                First(("B2", s.S == Shape.I && s.H >= 390, "small plate, stands safely during erection (SCI P460)"), ("B3", true, "four anchors, stands safely during erection (SCI P460)"));   // P460: inside the profile from about 400 deep, outside for smaller ones
             if (!post) First(("B4", s.D <= 300.5, "little welding"), ("B5", true, "ribs keep the plate thinner"), ("B4", true, "little welding"));
             return res;
         }

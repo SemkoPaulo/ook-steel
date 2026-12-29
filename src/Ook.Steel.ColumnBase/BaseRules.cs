@@ -96,22 +96,22 @@ namespace Ook.Steel.ColumnBase
             p["tp"] = U.F(tp); double tr = Math.Max(c.Tw, h <= 150 ? 10 : h <= 300 ? 12 : 15); p["tr"] = Plate(tr); tr = p.D("tr");
             int kf = (int)Detailing.DefaultLeg(HasBase(code) || code == "V1" ? tp : 10, c.Thin), kr = (int)Detailing.DefaultLeg(tr, tp);
             p.Set("welds", welded); p.Set("kf", kf); p.Set("kfr", kr); p["weldAt"] = PostOnly(code) && code != "V5" ? "Site" : "Shop";
-            double near = C5(w + kf + 5), six = C5(6 * d), H = c.H, B = c.S == Shape.O ? c.H : c.B, lap = Math.Max(20, C5(kf + 10));
+            double near = C5(w + kf + 5), six = C5(6 * d), apart = post ? six : Math.Max(six, 175) /* SCI P460: at least 175 along the sides */, H = c.H, B = c.S == Shape.O ? c.H : c.B, lap = Math.Max(20, C5(kf + 10));
             double nearRib = C5(tr / 2 + kr + w + 3);
             p.Set("ex", edge); p.Set("ey", edge); p.Set("ox", lap); p.Set("oy", lap); p.Set("shx", 0); p.Set("shy", 0);
             void Cover() { double bl = Size(code, b, p, true), bw = Size(code, b, p, false); p.Set("ex", Math.Max(edge, edge + C5((H + 2 * lap - bl) / 2))); p.Set("ey", Math.Max(edge, edge + C5((B + 2 * lap - bw) / 2))); }
             switch (code)
             {
                 case "B1":
-                    if (c.S == Shape.I) { p.Set("ay", Math.Max(six, C5(c.Tw + 2 * (kf + w + 3)))); p.Set("oy", Math.Max(lap, C5(p.D("ay") / 2 + edge - B / 2))); }
+                    if (c.S == Shape.I) { p.Set("ay", Math.Max(apart, C5(c.Tw + 2 * (kf + w + 3)))); p.Set("oy", Math.Max(lap, C5(p.D("ay") / 2 + edge - B / 2))); }
                     else { p.Set("ax", C5(H + 2 * near)); if (c.S != Shape.O && B < 2 * edge) p.Set("oy", Math.Max(lap, C5(edge - B / 2))); }
                     break;
                 case "B2":
-                    p.Set("ax", Math.Max(80, Math.Floor((H - 2 * c.Tf - 2 * (kf + w + 3)) / 10) * 10)); p.Set("ay", Math.Max(six, C5(c.Tw + 2 * (kf + w + 3)))); p.Set("oy", Math.Max(lap, C5(p.D("ay") / 2 + edge - B / 2)));
+                    p.Set("ax", Math.Max(80, Math.Floor((H - 2 * c.Tf - 2 * (kf + w + 3)) / 10) * 10)); p.Set("ay", Math.Max(apart, C5(c.Tw + 2 * (kf + w + 3)))); p.Set("oy", Math.Max(lap, C5(p.D("ay") / 2 + edge - B / 2)));
                     break;
                 case "B3":
-                    if (c.S == Shape.O) { double s = Math.Max(six, C5((H + 2 * near) / Math.Sqrt(2))); p.Set("ax", s); p.Set("ay", s); }
-                    else { p.Set("ax", Math.Max(six, C5(H + 2 * near))); p.Set("ay", Math.Max(six, U.Ceil5(0.6 * B))); }
+                    if (c.S == Shape.O) { double s = Math.Max(apart, C5((H + 2 * near) / Math.Sqrt(2))); p.Set("ax", s); p.Set("ay", s); }
+                    else { p.Set("ax", Math.Max(six, C5(H + 2 * near))); p.Set("ay", Math.Max(apart, U.Ceil5(0.6 * B))); }
                     Cover(); break;
                 case "B4": case "B5":
                     p.Set("nr", H > 500 && B >= 280 ? 3 : 2); p.Set("n8", (c.S == Shape.O || c.S == Shape.Q) && H > 250);
@@ -124,7 +124,7 @@ namespace Ook.Steel.ColumnBase
                     {
                         p.Set("ax", C5(H + 2 * near)); double row = Math.Max(six, code == "B5" ? 2 * nearRib : 0);
                         if (c.S == Shape.Q) { p.Set("ay", C5(B + 2 * near)); p.Set("ap", row); if (code == "B5" && p.B("n8")) p.Set("ax", Math.Max(H + 2 * near, C5(row + 2 * a.End + 10))); if (code == "B4" && p.B("n8") && p.D("ax") / 2 < six) p.Set("n8", false); }
-                        else p.Set("ay", Math.Max((p.I("nr") - 1) * row, C5(0.6 * B)));
+                        else p.Set("ay", Math.Max((p.I("nr") - 1) * Math.Max(row, p.I("nr") == 2 ? apart : 0), C5(0.6 * B)));
                     }
                     p.Set("hr", Math.Max(120, U.Ceil5(h * 0.6) > 300 ? 300 : Math.Ceiling(h * 0.6 / 10) * 10)); Cover(); break;
                 case "B6":
@@ -157,6 +157,8 @@ namespace Ook.Steel.ColumnBase
                         double ge = GapNow(b, b.Side0) ?? 25, conc = AnchorRules.Edge(kind, d, hef); p.Set("ge", ge); p.Set("ga", C5(ge + conc)); p.Set("rows", c.S == Shape.U ? 2 : 1); p.Set("zb", C5(Math.Max(s.T + s.R + nut + 1, 45)));
                         if (c.S == Shape.Q) { s = AngleDims.Parse("L100x10"); p["angle"] = s.Name; p.Set("ea", Math.Max(40, edge)); p.Set("gt", 55); p.Set("la", C5(c.D - 5 + ge + conc + p.D("ea"))); p.Set("zb", 50); p.Set("pb", C5(3 * d0)); p.Set("nb", 1); }
                     }
+                    // one angle alone: two anchors, so that the post cannot turn about a single one
+                    if (code == "V4" || code == "V6" && c.S != Shape.Q) { p.Set("na", 2); p.Set("la", Math.Max(p.D("la"), C5(p.D("ay") + 2 * edge))); }
                 }
                 else
                 {
@@ -282,7 +284,9 @@ namespace Ook.Steel.ColumnBase
                 double least = Rigid(code) ? b.Post ? 20 : 25 : b.Post ? 10 : 15; Rule(tp >= least - 1e-6, Severity.Warning, $"Base plate t = {U.F(tp)} ≥ {U.F(least)} (SCI P460)");
                 if (code == "B4") { double arm = l.At.Select(k => c.Clear(k.x, k.y)).Where(v => v > 0).DefaultIfEmpty(0).Min(); Rule(tp >= d - 1e-6, Severity.Warning, $"Base plate without ribs t = {U.F(tp)} ≥ d = {U.F(d)} (it bends over {U.F(Math.Round(arm))} mm: check it by calculation)"); }
                 if (x.PlateL * x.PlateW > 490000 + 1 && p.B("grout")) L.Add(new Check(Severity.Info, "Plate larger than 700 × 700: grout holes of 50 mm, one for each 0.5 m² (SCI P460), are not modelled"));
-                if (code == "B1") L.Add(new Check(Severity.Info, "Two anchors: the column has to be held until the grout sets; SCI P460 recommends four"));
+                if (code[0] == 'B' && l.At.Count == 2) L.Add(new Check(Severity.Info, "Two anchors: the column has to be held until the grout sets; SCI P460 recommends four"));
+                if (code == "B3" && c.S == Shape.I && c.H > 400) L.Add(new Check(Severity.Info, "Deep column: anchors outside the profile hold the column end partly rigid; with B2 the base is closer to a hinge (SCI P460)"));
+                if (!x.Drilled && !p.B("key")) L.Add(new Check(Severity.Info, "Horizontal force: the holes are larger than the anchors, so friction under the plate or a shear key takes it, or the washers are welded to the plate on site (SCI P460)"));
             }
             if (code == "V1" && bp == null) L.Add(new Check(Severity.Info, "The post is welded to the steel below: its top has to be at the lower end of the post"));
             // ---- anchors ----
