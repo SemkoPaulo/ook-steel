@@ -99,7 +99,7 @@ namespace Ook.Steel.BeamBeam
             m = m.Moved(tm); s = Away(s, ts); var x = new[] { m.D, m.D * -1, m.W, m.W * -1 }.OrderByDescending(d => d.Dot(s.A)).First(); if (x.Dot(s.A) < 0.45) throw new OokException("The angle between the members is too sharp for this category.");
             bool web = Math.Abs(x.Dot(m.W)) > 0.5; var z = web ? m.D : m.W;
             if (Math.Abs(z.Z) >= 0.3) { if (z.Z < 0) z = z * -1; } else if (z.Cross(x).Z < 0) z = z * -1;
-            var y = z.Cross(x); var j = Frame(Meet.End, m, s, second == null ? null : AwayFrom(second, m.P), m.P, x, y, z); j.MWeb = web;
+            var y = z.Cross(x); if (m.A.Dot(y) < 0) m = m.Turned(); var j = Frame(Meet.End, m, s, second == null ? null : AwayFrom(second, m.P), m.P, x, y, z); j.MWeb = web;
             // the point of the secondary line over the middle of the main member
             j.S = j.S.Moved(j.S.Reach(0)); Angles(j); if (j.S2 != null) j.S2 = j.S2.Moved(j.S2.Reach(0));
             return j;
