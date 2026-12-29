@@ -296,6 +296,9 @@ namespace Ook.Steel.Core
         /// or posts, Pavel 2026-12-29). Takes: does the group hold this kind; First: the group shown for these members.</summary>
         public static readonly Dictionary<string, TypeGroups> Groups = new Dictionary<string, TypeGroups>();
         public sealed class TypeGroups { public string Ask; public string[] Names; public System.Func<string, int, bool> Takes; public System.Func<object, int> First; }
+        /// <summary>Types of other categories that a button offers as well (key: its category), after its own: a post with a small beam belongs to beam to beam, but is
+        /// looked for under Beam to Column too (Pavel 2026-12-29).</summary>
+        public static readonly Dictionary<string, List<IConnectionType>> Shared = new Dictionary<string, List<IConnectionType>>();
         public static string Category(string kind) => kind.Split('.')[0];
         public static string Code(string kind) => kind != null && Codes.TryGetValue(kind, out var c) ? c : null;
     }

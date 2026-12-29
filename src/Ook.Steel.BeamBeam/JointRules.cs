@@ -22,19 +22,20 @@ namespace Ook.Steel.BeamBeam
         public bool Two => J.S2 != null;
 
         /// <summary>The joint of this type between two members, or an exception with the reason why it does not suit them.</summary>
-        public static JointData Of(string code, Bar a, Bar b, Bar second = null)
+        public static JointData Of(string code, Bar a, Bar b, Bar second = null) => new JointData().Set(code, a, b, second);
+        protected JointData Set(string code, Bar a, Bar b, Bar second)
         {
             var meet = JointRules.MeetOf(code); Joint j;
             if (meet == Meet.Cross) { bool swap = code == "Q7" ? b.Post && !a.Post : Above(a, b) != (code == "L3"); j = JointGeo.Of(swap ? b : a, swap ? a : b, meet); }
             else if (meet == Meet.Over && second == null) throw new OokException("Two beams are needed that meet end to end over the main beam.");
             else j = JointGeo.Of(a, b, meet, second);
-            var d = new JointData { Code = code, J = j }; var alt = JointRules.Turns(code) ? j.Other : null; string no = JointRules.Refuse(code, j), no2 = alt == null ? "" : JointRules.Refuse(code, alt);
-            if (no != null && no2 != null) throw new OokException(no); if (no != null) d.J = alt; else if (alt != null && no2 == null) d.Alt = alt;
+            var d = this; Code = code; J = j; var alt = JointRules.Turns(code) ? j.Other : null; string no = JointRules.Refuse(code, j), no2 = alt == null ? "" : JointRules.Refuse(code, alt);
+            if (no != null && no2 != null) throw no.Contains("° ≤") || no.StartsWith("Only for members at right angles") ? new FixableException(no, "angle", no.Contains("≤") ? 2 : 1) : new OokException(no); if (no != null) d.J = alt; else if (alt != null && no2 == null) d.Alt = alt;
             if (d.Alt != null) { if (d.J.M.Post != d.Alt.M.Post) { d.Run0 = d.J.M.Post ? "Post" : "Beam"; d.Run1 = d.J.M.Post ? "Beam" : "Post"; } }
             return d;
         }
         /// <summary>Does a lie above b where they cross?</summary>
-        static bool Above(Bar a, Bar b)
+        public static bool Above(Bar a, Bar b)
         {
             var n = a.A.Cross(b.A); double k = n.Dot(n); if (k < 0.03) return false; var d = b.P - a.P; double t = d.Cross(b.A).Dot(n) / k, s = d.Cross(a.A).Dot(n) / k; return (a.P + a.A * t).Z > (b.P + b.A * s).Z;
         }
@@ -63,6 +64,7 @@ namespace Ook.Steel.BeamBeam
             if (!square && !Slanted(code)) return $"Only for members at right angles: here {F(j.Skew)}° in plan, {F(j.Slope)}° in slope. For sloped or skew beams use G1, G4 or G8.";
             if (Math.Abs(j.Skew) > 45.5) return $"Angle in plan {F(Math.Abs(j.Skew))}° ≤ 45°"; if (Math.Abs(j.Slope) > 30.5) return $"Slope {F(Math.Abs(j.Slope))}° ≤ 30°";
             var s = new Side(0, j.S); var x = new JBuilder(code, j, new ParamSet()); bool flat = x.Flat(s);
+            if (j.M.Post && (code[0] == 'G' || code[0] == 'M')) return "For a beam at a column use Beam to Column."; if (code == "Q6" && j.M.Post && c.S == Shape.I) return "For an I beam at a column use the end plates of Beam to Column.";
             if (code[0] == 'G' || code[0] == 'M')
             {
                 if (!c.Open) return "The secondary beam has to be an I section or a channel. For tubes use Q1 to Q3."; if (Math.Abs(j.S.W.Z) > 0.02) return "The webs of both beams have to stand upright.";
@@ -287,7 +289,7 @@ namespace Ook.Steel.BeamBeam
             }
             // ends of the members: only shortened, or lengthened by up to 250 mm
             var texts = new List<string>(); foreach (var s in x.Sides) foreach (var t in l.Trims.Where(t => t.bar == s.K + 1)) { double cut = Cut(s.K == 0 ? j.S : j.S2, t.p, t.n); texts.Add((cut < -0.05 ? "+" : cut > 0.05 ? "-" : "") + F(Math.Abs(cut)) + " mm"); if (cut < -5) Rule(-cut <= Pairs.ReachMm, Severity.Error, $"Member lengthened by {F(-cut)} ≤ {U.F(Pairs.ReachMm)}"); if (cut > 1000) Rule(false, Severity.Error, $"Member shortened by {F(cut)} ≤ 1000"); }
-            p["info_cut"] = string.Join(" / ", texts);
+            p["info_cut"] = string.Join(" / ", texts); p[WeldButtFamily.SizesKey] = string.Join(";", l.Butts.Select(w => WeldButtFamily.Size(w.G, w.T)).Distinct());
             if (l.Bolts.Count > 0)
             {
                 var set = AnchorSizes.All[d]; p["info_boltL"] = $"{l.Bolts.Count} × M{d}, L = " + string.Join(" / ", l.Bolts.Select(b => Detailing.BoltLength(b.Grip, set.H, set.M, d)).Distinct().OrderBy(v => v).Select(U.F));

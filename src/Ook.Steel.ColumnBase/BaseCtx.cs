@@ -73,15 +73,7 @@ namespace Ook.Steel.ColumnBase
             {
                 var s = Section.Read(col); res.X = new XYZ(s.D.X, s.D.Y, 0).Normalize(); res.Y = XYZ.BasisZ.CrossProduct(res.X); double wc = (s.WMin + s.WMax) / 2; centre = s.Origin + s.D * ((s.DMin + s.DMax) / 2) + s.W * wc;
                 if (s.Channel && (s.BackAtMax ? s.W : -s.W).DotProduct(res.Y) > 0) { res.X = -res.X; res.Y = -res.Y; }   // the back at −Y
-                c.H = Rd(s.H); c.B = Rd(s.B); c.Pair = s.Built; double side = res.Y.DotProduct(s.W) > 0 ? 1 : -1;
-                if (s.Box) { c.S = Shape.Q; c.Wall = Rd(s.WallT); c.Cr = Rd(s.CornerR); }
-                else
-                {
-                    c.S = s.Channel ? Shape.U : Shape.I; c.Tw = Rd(s.Tw); c.R = Rd(s.Channel ? Math.Max(s.R, s.RootR) : s.R); double a = Rd(side * (s.Web1 - wc)), b = Rd(side * (s.Web2 - wc)); c.Web0 = Math.Min(a, b); c.Web1 = Math.Max(a, b);
-                    if (Math.Abs(U.Mm(s.TfMax - s.TfMin)) > 1) throw new FixableException("The two flanges of this section have different thicknesses: not supported.");
-                    // thickness at the web face and at the tip (tapered flanges)
-                    double tip = s.Channel && s.BackAtMax ? s.WMin : s.WMax, root = s.Channel && s.BackAtMax ? s.Web1 : s.Web2; c.Tf = Rd(s.FlangeTAt(s.D, root)); c.TfTip = Rd(s.FlangeTAt(s.D, tip));
-                }
+                c = res.C = SecRead.Of(s, res.Y.DotProduct(s.W) > 0 ? 1 : -1);
             }
             res.O = centre;
             // names of the sides: the nearest model axes; the four stay different at any angle

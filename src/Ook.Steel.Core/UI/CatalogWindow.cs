@@ -18,7 +18,7 @@ namespace Ook.Steel.Core.UI
         public string SelectKind { get; private set; }
         const double CardW = 268;
         /// <summary>Tab titles of the categories (the part of the kind before the dot).</summary>
-        static readonly Dictionary<string, string> Categories = new Dictionary<string, string> { ["BeamColumn"] = "Beam to Column", ["ColumnBase"] = "Column Base" };
+        static readonly Dictionary<string, string> Categories = new Dictionary<string, string> { ["BeamColumn"] = "Beam to Column", ["BeamBeam"] = "Beam to Beam", ["ColumnBase"] = "Column Base" };
 
         public CatalogWindow(Window owner, IDictionary<string, int> inModel)
         {

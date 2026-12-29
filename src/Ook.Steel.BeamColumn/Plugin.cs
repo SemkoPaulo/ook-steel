@@ -149,7 +149,7 @@ namespace Ook.Steel.BeamColumn
                 "TubeExternalDiaphragmsMulti", "TubeThroughDiaphragmsMulti", "RoundExternalRingMulti", "RoundThroughDiaphragmsMulti" }) Registry.Rare.Add("BeamColumn." + k);
             // the standard pictures are drawn ahead, so that the subtype window opens at once
             System.Threading.Tasks.Task.Run(() => { foreach (var t in Types) Registry.Picture(t); });
-            Loader.Commands["BeamColumn"] = ui => Flow.Create(ui, "Beam to Column", Types, Pairs.ColumnBeam);
+            Loader.Commands["BeamColumn"] = ui => Flow.Create(ui, "Beam to Column", Registry.Shared.TryGetValue("BeamColumn", out var more) ? Types.Concat(more) : Types, Pairs.ColumnBeam);
         }
     }
 }

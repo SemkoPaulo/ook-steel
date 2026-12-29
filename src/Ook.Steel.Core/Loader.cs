@@ -72,7 +72,7 @@ namespace Ook.Steel.Core
         }
 
         /// <summary>The ribbon buttons: they work in a project only.</summary>
-        static readonly HashSet<string> InProject = new HashSet<string> { "BeamColumn", "ColumnBase", "Dimensions", "DimensionType", "Edit", "Manager", "NodeViews", "SectionColors", "SelectNode", "UpdateWelds" };
+        static readonly HashSet<string> InProject = new HashSet<string> { "BeamBeam", "BeamColumn", "ColumnBase", "Dimensions", "DimensionType", "Edit", "Manager", "NodeViews", "SectionColors", "SelectNode", "UpdateWelds" };
 
         /// <summary>Commands with an argument after a space (developer tools, command file only).</summary>
         public static readonly Dictionary<string, Action<UIApplication, string>> ArgCommands = new Dictionary<string, Action<UIApplication, string>>();

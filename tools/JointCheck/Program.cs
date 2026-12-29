@@ -154,6 +154,23 @@ static class Program
             }
             Console.WriteLine($"{code}: {runs - r0} layouts, {wrong - w0} with geometry faults, {notes - n0} with failed checks, {no} refused, slowest {most} ms"); foreach (var f in fails.OrderByDescending(f => f.Value.n).Take(verbose ? 99 : 8)) Console.WriteLine($"     {f.Value.n} × {f.Value.first}"); if (only != null) foreach (var r in reasons) Console.WriteLine($"     refused {r.Value} × {r.Key}");
         }
+        if (html != null)
+        {
+            var sb = new System.Text.StringBuilder("<meta charset=utf-8><style>figure{display:inline-block;margin:4px;border:1px solid #ccc}figcaption{font:12px sans-serif}</style>"); int bad = 0;
+            foreach (var n in JointCards.Names.Where(n => only == null || n.Split('.')[0] == only)) sb.Append($"<figure>{JointCards.Named(n).ToSvg(330)}<figcaption>{n}</figcaption></figure>"); Console.WriteLine("card faces outside their plane: " + Ook.Steel.Core.UI.Iso.Folded);
+            foreach (var code in JointRules.Codes.Where(c => only == null || c == only))
+            {
+                int no = 0; foreach (var k in new[] { new Case { Name = "typical" } }.Concat(Cases(code).Where((k, i) => part == null ? i % 7 == 0 : k.Name.Contains(part))))
+                {
+                    JointData d; try { d = k.A == null ? JointSketches.Typical(code) : JointData.Of(code, k.A, k.B, k.C); } catch (OokException) { if (k.A == null) throw; continue; }
+                    var p = JointRules.Defaults(code, d); var fields = JointRules.Fields(code, d); JointRules.Evaluate(code, d, p); Func<string, string> num = q => fields.FirstOrDefault(f => f.Key == q) is FieldDef f ? f.Shown(p.S(q)) : null; var views = JointSketches.Of(code, d); var seen = new HashSet<string>(views.SelectMany(v => v.sketch.DimKeys));
+                    var none = fields.Where(f => f.Sym != "" && f.Kind != FieldKind.Info && f.Applies(fields, p) && !seen.Contains(f.Key)).Select(f => f.Key).ToList(); var (t, o) = (views.Sum(v => v.sketch.LabelProblems(null, num).touching), views.Sum(v => v.sketch.LabelProblems(null, num).leftOut));
+                    if (none.Count + t > 0) { bad++; if (no < 6) Console.WriteLine($"sketch {code} {k.Name}: not shown {string.Join(",", none)}; labels touching {t}, left out {o}"); } if (no++ > 3 && part == null) continue;
+                    sb.Append($"<div>{code} {k.Name}<br>"); foreach (var (v, sk) in views) sb.Append($"<figure>{sk.ToSvg(500, null, num)}<figcaption>{v}</figcaption></figure>"); sb.Append("</div>");
+                }
+            }
+            System.IO.File.WriteAllText(html, sb.ToString()); Console.WriteLine($"{bad} sketches with remarks");
+        }
         Console.WriteLine($"{runs} layouts, {wrong} with faults, {notes} with failed checks"); return wrong > 0 ? 1 : 0;
     }
 }

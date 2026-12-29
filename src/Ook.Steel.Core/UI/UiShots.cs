@@ -135,7 +135,8 @@ namespace Ook.Steel.Core.UI
         /// <summary>Developer command "UiFields P1,P7w" (none named: all): the rules of the dimensions window, tried on EVERY field of a type (docs/WINDOW.md).
         /// One field is changed; then: 1 what was typed stays; 2 only this field loses Auto; 3 Auto ticked again gives the first sizes back; 4 the connection opened
         /// again shows the same sizes and ticks; 5 the first value typed there gives the first sizes back; 6 the same for connections built before v137.</summary>
-        public static Result Fields(UIApplication ui, string arg)
+        /// <param name="sets">Members to try the types on; null: those of the model.</param>
+        public static Result Fields(UIApplication ui, string arg, IEnumerable<IList<Element>> sets = null)
         {
             var doc = ui.ActiveUIDocument.Document; var seen = new HashSet<string>(); int good = 0; var bad = new Dictionary<string, int>(); var want = arg.Split(',', ' ').Where(x => x != "").ToList();
             var all = new FilteredElementCollector(doc).WhereElementIsNotElementType()
@@ -143,7 +144,7 @@ namespace Ook.Steel.Core.UI
             var types = Registry.Types.Values.Where(t => want.Count == 0 || want.Contains(Registry.Code(t.Kind))).ToList();
             // one column alone: bases; one of every section type
             var alone = all.Where(e => Pairs.Fits(e, BuiltInCategory.OST_StructuralColumns)).GroupBy(e => e.GetTypeId()).Select(g => (IList<Element>)new List<Element> { g.First() }).Take(40);
-            foreach (var m in Pairs.ColumnBeam(doc, all).Take(40).Select(p => (IList<Element>)p).Concat(alone))
+            foreach (var m in sets ?? Pairs.ColumnBeam(doc, all).Take(40).Select(p => (IList<Element>)p).Concat(alone))
                 foreach (var type in types.Where(t => !seen.Contains(t.Kind) && (t.MemberPrompts.Count == 1) == (m.Count == 1)))
                 {
                     object ctx; try { ctx = type.Analyze(doc, m); } catch (OokException) { continue; }
