@@ -35,10 +35,11 @@ namespace Ook.Steel.BeamBeam
             var res = new List<(string, Sketch)>(); var done = new HashSet<string>();
             // every size once, in the view that shows it best: the views are taken in the order of the number of their sizes
             var views = new[] { 0, 1, 2 }.Select(v => (v, n: l.Dims.Where(q => q.view == v).Select(q => q.key).Concat(l.Tags.Where(q => q.view == v).Select(q => q.key)).Where(syms.ContainsKey).Distinct().ToList())).Where(v => v.n.Count > 0).ToList();
+            var names = Math.Abs(x.J.Up.X) > 0.7 ? new[] { "Side", "Front", "Top" } : Math.Abs(x.J.Up.Y) > 0.7 ? new[] { "Top", "Front", "Side" } : new[] { "Front", "Top", "Side" };
             foreach (var v in views) if (v.n.Any(k => !done.Contains(k)))
             {
                 if (l.Bolts.Count > 0 && syms.ContainsKey("bolt") && !v.n.Contains("bolt") && (l.Bolts.Any(b => Seen(v.v, b.N)) || v.v == views[views.Count - 1].v)) { var b = l.Bolts.FirstOrDefault(o => Seen(v.v, o.N)) ?? l.Bolts[0]; l.Tags.Add((v.v, "bolt", b.P)); }
-                var s = new Draw { J = x.J, X = x, L = l, Syms = syms, View = v.v, Done = done }.Make(); res.Add((new[] { "Front", "Top", "Side" }[v.v], s)); }
+                var s = new Draw { J = x.J, X = x, L = l, Syms = syms, View = v.v, Done = done }.Make(); res.Add((names[v.v], s)); }
             return res; bool Seen(int view, P3 n) => Math.Abs(view == 0 ? n.Y : view == 1 ? n.Z : n.X) > 0.9;
         }
 
@@ -47,7 +48,8 @@ namespace Ook.Steel.BeamBeam
             public Joint J; public JBuilder X; public JLayout L; public Dictionary<string, string> Syms; public int View; public HashSet<string> Done;
             readonly Sketch S = Sketch.Plain(); double k, cx, cy, x0, x1, y0, y1; const double L0 = 58, R0 = 262, T0 = 46, B0 = 176;   // the picture itself; the rest is for the sizes
             /// <summary>Position in the view and depth: larger is nearer to the eye.</summary>
-            (double x, double y, double z) Flat(P3 p) => View == 0 ? (p.X, p.Z, -p.Y) : View == 1 ? (p.X, p.Y, p.Z) : (p.Y, p.Z, p.X);
+            (double x, double y, double z) Flat(P3 p) => Math.Abs(J.Up.X) > 0.7 && View != 2 ? (View == 0 ? p.Z : p.Y, p.X * Math.Sign(J.Up.X), View == 0 ? -p.Y : p.Z)   // a post on a beam or under it stands upright
+                : Math.Abs(J.Up.Y) > 0.7 && View == 2 ? (p.Z, p.Y * Math.Sign(J.Up.Y), p.X) : J.Up.Y < -0.7 && View == 1 ? (p.X, -p.Y, -p.Z) : View == 0 ? (p.X, p.Z, -p.Y) : View == 1 ? (p.X, p.Y, p.Z) : (p.Y, p.Z, p.X);
             double Px(double x) => cx + k * x; double Py(double y) => cy - k * y;
 
             sealed class Part { public P3[] C; public MemberKind? Kind; public double Depth; }
