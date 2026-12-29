@@ -119,7 +119,7 @@ namespace Ook.Steel.Colors
         public static ColorGroup GroupOf(string family, ElementId catId)
         {
             if (family == FamilyService.WeldName || WeldRingFamily.IsRing(family) || WeldButtFamily.IsButt(family)) return ColorGroup.Weld;
-            if (FamilyService.BoltNames.Contains(family)) return ColorGroup.Bolt;
+            if (FamilyService.IsBolt(family)) return ColorGroup.Bolt;
             if (FamilyService.PlateNames.Contains(family)) return ColorGroup.Plate;
             return ColorGroup.Profile;
         }
@@ -163,7 +163,7 @@ namespace Ook.Steel.Colors
         {
             var cat = sym?.Category;
             if (cat == null || !Cats.Any(c => Ids.Value(cat.Id) == (long)c)) return null;
-            var fam = WeldButtFamily.IsButt(sym.FamilyName) ? WeldButtFamily.Prefix : sym.FamilyName;   // one family per seam size: one entry
+            var fam = WeldButtFamily.IsButt(sym.FamilyName) ? WeldButtFamily.Prefix : AnchorFamily.Is(sym.FamilyName) ? AnchorFamily.Prefix : sym.FamilyName;   // one family per seam size: one entry
             var g = GroupOf(fam, cat.Id);
             return new ColorTarget
             {
@@ -270,7 +270,7 @@ namespace Ook.Steel.Colors
                 }
             }
             else
-            if (t.Family == WeldButtFamily.Prefix)
+            if (t.Family == WeldButtFamily.Prefix || t.Family == AnchorFamily.Prefix)
             {
                 candidates.Add(new ElementParameterFilter(Begins(BuiltInParameter.ALL_MODEL_FAMILY_NAME, t.Family)));
                 candidates.Add(new ElementParameterFilter(Begins(BuiltInParameter.SYMBOL_FAMILY_NAME_PARAM, t.Family)));

@@ -184,7 +184,7 @@ namespace Ook.Steel.Core.Storage
             return res;
         }
 
-        static void Level(List<NodeType.Beam> beams) { double low = beams.Min(b => b.Dz); foreach (var b in beams) b.Dz -= low; }
+        static void Level(List<NodeType.Beam> beams) { if (beams.Count == 0) return; double low = beams.Min(b => b.Dz); foreach (var b in beams) b.Dz -= low; }
 
         /// <summary>The node as a type without a name, or null when a member is missing or cannot be read.</summary>
         static NodeType ShapeOf(Document doc, Node n)
@@ -216,6 +216,7 @@ namespace Ook.Steel.Core.Storage
         static IEnumerable<double> Turns(NodeType t, List<NodeType.Beam> here, double step)
         {
             if (step > 0) return Enumerable.Range(0, (int)Math.Round(360 / step)).Select(i => i * step);
+            if (!t.Beams.Any()) return new[] { 0.0 };   // a column base: a round tube looks the same after any turn
             var first = t.Beams.First();
             return here.Where(h => h.Type == first.Type).SelectMany(h => first.Thru ? new[] { Norm(h.Az - first.Az), Norm(h.Az - first.Az + 180) } : new[] { Norm(h.Az - first.Az) }).Distinct().OrderBy(r => r > 180 ? 360 - r : r);
         }

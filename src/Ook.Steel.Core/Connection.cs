@@ -70,7 +70,7 @@ namespace Ook.Steel.Core
         static readonly HashSet<string> MainKeys = new HashSet<string> {
             "bolt", "fbolt", "rows", "rowsD", "frows", "mid", "ns",
             "tp", "ft", "tc", "td", "tr", "angle", "seat", "topAngle",
-            "hH", "Lh", "Ls", "ts", "bs", "hr" };
+            "hH", "Lh", "Ls", "ts", "bs", "hr", "anc", "akind", "hef" };
         /// <summary>Fields that must be on for this one to matter (a tick, or a choice other than "None"), besides those of Parents.</summary>
         public string[] Needs;
         /// <summary>The same by key for all subtypes; a parent that a subtype does not have is ignored.</summary>

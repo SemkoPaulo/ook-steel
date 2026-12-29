@@ -952,7 +952,7 @@ namespace Ook.Steel.Core
         /// <summary>Of an earlier connection between the same members every part was deleted by hand: the members get back what it took from them.</summary>
         static void ClearLost(Document doc, IList<Element> members)
         {
-            foreach (var r in ConnectionStore.Lost(doc).Where(r => r.Members[0] == members[0].Id && r.Members.Skip(1).Any(m => members.Any(x => x.Id == m)) && Registry.Types.ContainsKey(r.Kind)))
+            foreach (var r in ConnectionStore.Lost(doc).Where(r => r.Members[0] == members[0].Id && (r.Members.Count == 1 ? members.Count == 1 : r.Members.Skip(1).Any(m => members.Any(x => x.Id == m))) && Registry.Types.ContainsKey(r.Kind)))
             {
                 Registry.Types[r.Kind].Restore(doc, r); DeleteParts(doc, r); doc.Regenerate(); Log.Write("Rest of a connection deleted by hand cleared: " + r.Kind);
             }
