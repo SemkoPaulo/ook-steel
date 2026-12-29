@@ -26,6 +26,7 @@ build() {
   v=$1
   dotnet build src/Ook.Steel.BeamColumn/Ook.Steel.BeamColumn.csproj -c Release -p:RevitVersion=$v -nologo -v q &&  # checks modular projects compile
   dotnet build src/Ook.Steel.ColumnBase/Ook.Steel.ColumnBase.csproj -c Release -p:RevitVersion=$v -nologo -v q &&
+  dotnet build src/Ook.Steel.BeamBeam/Ook.Steel.BeamBeam.csproj -c Release -p:RevitVersion=$v -nologo -v q &&
   dotnet build src/Ook.Steel.Colors/Ook.Steel.Colors.csproj -c Release -p:RevitVersion=$v -nologo -v q &&
   dotnet build src/Ook.Steel/Ook.Steel.csproj -c Release -p:RevitVersion=$v -nologo -v q &&
   mkdir -p dist/OokSteel.extension/dlls/$v &&

@@ -1,12 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Ook.Steel.Core;
 using Ook.Steel.Core.UI;
 
 namespace Ook.Steel.ColumnBase
 {
-    public enum Shape { I, U, Q, O }
-
     /// <summary>Isometric cards of the bases (approved by Pavel 2026-12-29): one viewpoint, 24° above the floor, so that the plate and the anchors are seen. The picture
     /// follows the section of the column. No Revit types: tools/SketchSvg draws the same cards. Column axis at x = y = 0, web along x; columns: top of the base
     /// plate at z = 0, posts: the floor.</summary>

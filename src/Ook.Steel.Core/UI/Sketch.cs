@@ -602,7 +602,7 @@ namespace Ook.Steel.Core.UI
                         Child = new TextBlock { Text = no.ToString(), FontSize = 10, FontWeight = FontWeights.Bold, Foreground = ink, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
                     Canvas.SetLeft(mark, X(i.X1)); Canvas.SetTop(mark, Y(i.Y1)); c.Children.Add(mark); continue;
                 }
-                Shape s;
+                System.Windows.Shapes.Shape s;
                 switch (i.Kind)
                 {
                     case K.Rect:

@@ -1,4 +1,5 @@
 using System.Linq; using System.IO; using System.Text; using Ook.Steel.Core.UI;
+using Ook.Steel.Core;
 var sb = new StringBuilder();
 void Add((string c, string t, Sketch s)[] list) { foreach (var (c, t, s) in list) sb.Append($"<figure data-class=\"{c}\">{s.ToSvg(330)}<figcaption>{t}</figcaption></figure>\n"); }
 if (args.Length > 1 && args[1] == "dims")
@@ -64,7 +65,7 @@ else if (args.Length > 1 && args[1] == "ridge") { foreach (var (v, sk) in Ook.St
 else if (args.Length > 1 && args[1] == "h6") Add(new[] { ("H6", "H6", Ook.Steel.BeamColumn.IsoCards.Card("EndPlateTube")) });
 else if (args.Length > 1 && args[1] == "bases")   // cards of B1–B7 and V1–V6 for every section shape they take
     foreach (var (code, shapes) in new[] { ("B1", "IUQO"), ("B2", "I"), ("B3", "IUQO"), ("B4", "IUQO"), ("B5", "IUQO"), ("B6", "IQ"), ("B7", "IQO"), ("V1", "IUQO"), ("V2", "IUQ"), ("V3", "IUQ"), ("V4", "IUQ"), ("V5", "IUQ"), ("V6", "IUQ") })
-        foreach (var sh in shapes) Add(new[] { (code, code + " " + sh, Ook.Steel.ColumnBase.BaseCards.Of(code, System.Enum.Parse<Ook.Steel.ColumnBase.Shape>(sh.ToString()))) });
+        foreach (var sh in shapes) Add(new[] { (code, code + " " + sh, Ook.Steel.ColumnBase.BaseCards.Of(code, System.Enum.Parse<Shape>(sh.ToString()))) });
 else if (args.Length > 1 && args[1] == "iso") Add(IsoSheet.All);
 else if (args.Length > 1 && args[1] == "isov") Add(IsoSheet.Variants);
 else if (args.Length > 1 && args[1] == "fuzz") System.Environment.ExitCode = args.Length > 3 ? IsoSheet.Fuzz(int.Parse(args[2]), int.Parse(args[3])) : IsoSheet.Fuzz(0, 1);
