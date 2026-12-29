@@ -79,19 +79,25 @@ static class PostProposals
         foreach (var x in new[] { -103.0, 103 }) foreach (var y in k == P.Q ? new[] { 0.0 } : new[] { -68.0, 68 }) s.Anchor(x, y, 14);
         return s.ToSketch();
     }
-    /// <summary>Post in front of the slab edge between two angles on the slab.</summary>
+    /// <summary>Post in front of the slab edge. Open section: one angle on the slab, its upright leg bolted to the inner flange; tube: two angles, bolts through it.</summary>
     static Sketch V6(P k)
     {
         const double e = -R - 25; var s = New().Plate(-330, e, -190, 190, -110, 0, Concrete).Post(k, -190, 250);
+        if (k != P.Q)
+        {
+            double m = Mid(k), b = 95;   // wider than the post: the anchors stand clear of it
+            s.Plate(-R - 10, -R, m - b, m + b, 0, 130, Iso.Cover).Plate(-250, -R - 10, m - b, m + b, 0, 10, Iso.Cover);
+            foreach (var y in new[] { -62.0, 62 }) s.Anchor(-175, m + y, 10);
+            foreach (var y in k == P.U ? new[] { -8.0 } : new[] { -30.0, 30 }) foreach (var z in new[] { 50.0, 100 }) s.Bolt('x', 0, y, z, -R + 11, -R - 10, 13);
+            return s.ToSketch();
+        }
         foreach (var j in new[] { -1, 1 })
         {
-            double y0 = k == P.U ? (j < 0 ? -35 : 30) : j * R, a = Math.Min(y0, y0 + j * 9), c = Math.Min(y0 + j * 9, y0 + j * 85);
+            double y0 = j * R, a = Math.Min(y0, y0 + j * 9), c = Math.Min(y0 + j * 9, y0 + j * 85);
             s.Plate(-270, R - 5, a, a + 9, 0, 90, Iso.Cover).Plate(-270, e - 5, c, c + 76, 0, 9, Iso.Cover);
             foreach (var x in new[] { -230.0, -140 }) s.Anchor(x, y0 + j * 52, 9);
         }
-        // open sections touch the angles only with the flange edges (and the back of a channel): welded; a tube is bolted through
-        if (k == P.Q) foreach (var x in new[] { -28.0, 28 }) s.Bolt('y', x, 0, 50, -R - 9, R + 9, 14);
-        else { double y = k == P.U ? -35 : -R; s.WeldX(-R, R - 5, y, 90, -9, 9).WeldZ(R - 5, y, 5, -9, 0, 90); }
+        foreach (var x in new[] { -28.0, 28 }) s.Bolt('y', x, 0, 50, -R - 9, R + 9, 14);
         return s.ToSketch();
     }
 
