@@ -165,6 +165,7 @@ static class Program
         if (html != null)
         {
             var sb = new System.Text.StringBuilder("<meta charset=utf-8><style>figure{display:inline-block;margin:4px;border:1px solid #ccc}figcaption{font:12px sans-serif}</style>"); int bad = 0;
+            if (args.Contains("purlins")) { foreach (var n in PurlinCards.Names) sb.Append($"<figure>{JointCards.Named(n).ToSvg(330)}<figcaption>{n}</figcaption></figure>"); System.IO.File.WriteAllText(html, sb.ToString()); return 0; }
             foreach (var n in JointCards.Names.Where(n => only == null || n.Split('.')[0] == only)) sb.Append($"<figure>{JointCards.Named(n).ToSvg(330)}<figcaption>{n}</figcaption></figure>"); Console.WriteLine("card faces outside their plane: " + Ook.Steel.Core.UI.Iso.Folded);
             foreach (var code in JointRules.Codes.Where(c => only == null || c == only))
             {

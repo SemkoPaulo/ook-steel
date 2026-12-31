@@ -47,7 +47,7 @@ namespace Ook.Steel.BeamBeam
                 case "G7": return G7(); case "G8": return G8(); case "G8.two": return G8(2); case "M2": return Fish(true); case "M4": return M4(); case "L1": return L1(false); case "L3": return L1(true); case "L2": return L2(); case "N1": return Post();
                 case "Q1": return Q1(); case "Q1.less": return Q1Less(); case "Q1.uu": return Q1Ch(); case "Q1.uq": return Q1Tc(); case "Q1.side": return SideOfPost(true); case "Q1.under": return BeamOnPost(); case "Q1.on": return PostOnBeam();
                 case "Q2": return Q2(); case "Q2.i": return Q2(true); case "Q3": return Q3(); case "Q4": return Q4(); case "Q4.angle": return Q4Cleat(); case "Q5": return Q5(); case "Q5.post": return FrameCorner();
-                case "Q6": return Plated(true); case "Q6.on": return Plated(false); case "Q7": return Lap(false); case "Q7.u": return Lap(true); default: throw new OokException("No picture: " + name);
+                case "Q6": return Plated(true); case "Q6.on": return Plated(false); case "Q7": return Lap(false); case "Q7.u": return Lap(true); default: return PurlinCards.Draw(name) ?? throw new OokException("No picture: " + name);
             }
         }
 
