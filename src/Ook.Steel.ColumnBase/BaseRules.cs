@@ -43,7 +43,7 @@ namespace Ook.Steel.ColumnBase
         public BaseData Facing(string side)
         {
             int i = C.S == Shape.Q ? (int)Math.Round(YawOf(side) / 90) : 0; if (i == 0) return this;
-            var c = C.Copy(); if (i % 2 == 1) { c.H = C.B; c.B = C.H; } var s = Enumerable.Range(0, 4).Select(k => Sides[(i + k) % 4]).ToArray();
+            var c = new Sec { S = C.S, H = i % 2 == 1 ? C.B : C.H, B = i % 2 == 1 ? C.H : C.B, Wall = C.Wall, Cr = C.Cr, Pair = C.Pair }; var s = Enumerable.Range(0, 4).Select(k => Sides[(i + k) % 4]).ToArray();
             return new BaseData { C = c, Name = Name, Now = Now, Lean = Lean, SlabT = SlabT, SlabEdge = SlabEdge, Side0 = Side0, Turn = Turn + 90 * i, Sides = s };
         }
     }

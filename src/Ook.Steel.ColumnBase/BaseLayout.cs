@@ -18,7 +18,6 @@ namespace Ook.Steel.ColumnBase
         public bool Pair;
         public bool Open => S == Shape.I || S == Shape.U;
         public double D => Math.Max(H, B);
-        public Sec Copy() => (Sec)MemberwiseClone();
         /// <summary>Thinnest wall that is welded.</summary>
         public double Thin => S == Shape.I || S == Shape.U ? Math.Min(TfTip, Tw) : Wall;
         /// <summary>Flange thickness at the distance s from the web face (tapered flanges).</summary>
