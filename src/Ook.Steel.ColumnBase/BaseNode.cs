@@ -13,7 +13,7 @@ using Sketch = Ook.Steel.Core.UI.Sketch;
 namespace Ook.Steel.ColumnBase
 {
     /// <summary>All bases B1–B7 and V1–V6: one builder that puts the parts list of BaseLayout into the model.</summary>
-    public class BaseNode : IConnectionType, IDimViews, IMemberViews
+    public class BaseNode : IConnectionType, IDimViews, IMemberViews, ISwitchViews
     {
         public const string Prefix = "ColumnBase.";
         public readonly string Code;
@@ -27,6 +27,7 @@ namespace Ook.Steel.ColumnBase
         public bool ChannelBeams => false;
         public IList<(string name, Sketch sketch)> DimViews => BaseSketches.Of(Code, null);
         public IList<(string name, Sketch sketch)> DimViewsFor(object ctx) => BaseSketches.Of(Code, ctx as BaseData);
+        public IList<(string name, Sketch sketch)> DimViewsFor(object ctx, ParamSet p) => BaseSketches.Of(Code, ctx as BaseData, p);
         public IList<(string prompt, BuiltInCategory cat)> MemberPrompts => new List<(string, BuiltInCategory)> { ("Click the column or the post", BuiltInCategory.OST_StructuralColumns) };
 
         public object Analyze(Document doc, IList<Element> members) => BaseCtx.Of(doc, members, Code);

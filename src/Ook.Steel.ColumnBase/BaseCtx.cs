@@ -4,6 +4,7 @@ using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Structure;
 using Ook.Steel.Core;
+using Ook.Steel.Core.UI;
 using Ook.Steel.Core.Families;
 using Ook.Steel.Core.Geometry;
 using Ook.Steel.Core.Storage;
@@ -38,7 +39,7 @@ namespace Ook.Steel.ColumnBase
             if (!(members[0] is FamilyInstance col) || !Pairs.IsColumn(col)) throw new OokException("Select a structural column or a post (a vertical beam counts as one).");
             BaseCtx c; try { c = Measure.Of(col, "base section", () => Read(col)); } catch (OokException ex) when (!(ex is FixableException)) { throw new FixableException(ex.Message); }   // the same for all types: told to the user
             double low = ColumnBottom.Level(col), drawn = low - U.Ft(ColumnBottom.CutNow(doc, col));   // where it ended before the plugin
-            var res = new BaseCtx { Column = col, C = c.C, Name = c.Name, X = c.X, Y = c.Y, Sides = c.Sides, Axis = c.Axis, Lean = c.Lean };
+            var res = new BaseCtx { Column = col, C = c.C, Name = c.Name, X = c.X, Y = c.Y, Sides = c.Sides, Turn = c.Turn, Axis = c.Axis, Lean = c.Lean };
             // the point of the axis at a level: a leaning column has another one at every height
             XYZ On(double z) { var q = c.O + c.Run * (z - c.O.Z); return new XYZ(q.X, q.Y, 0); }
             var axis = On(drawn); double level = drawn;
@@ -76,9 +77,8 @@ namespace Ook.Steel.ColumnBase
                 c = res.C = SecRead.Of(s, res.Y.DotProduct(s.W) > 0 ? 1 : -1);
             }
             res.O = centre;
-            // names of the sides: the nearest model axes; the four stay different at any angle
-            int turn = (int)Math.Floor((Math.Atan2(res.X.Y, res.X.X) * 180 / Math.PI + 45.001) / 90); var names = new[] { "+X", "+Y", "−X", "−Y" };
-            for (int i = 0; i < 4; i++) res.Sides[i] = names[((turn + i) % 4 + 4) % 4];
+            // the sides are faces of the section, named after the nearest side of the ViewCube; the four stay different at any angle
+            res.Turn = Math.Round(Math.Atan2(res.X.Y, res.X.X) * 180 / Math.PI, 2); for (int i = 0; i < 4; i++) res.Sides[i] = SidePlan.NameOf(res.Turn + 90 * i);
             Log.Write($"Base: {res.Name}: {c.S} {U.F(c.H)}x{U.F(c.B)} tf={U.F(c.Tf)}/{U.F(c.TfTip)} tw={U.F(c.Tw)} r={U.F(c.R)} wall={U.F(c.Wall)}/{U.F(c.Cr)} web {U.F(c.Web0)}..{U.F(c.Web1)}{(c.Pair ? " built" : "")}, leans {U.F(Math.Round(lean, 2))}°, +x = {res.Sides[0]}");
             return res;
         }

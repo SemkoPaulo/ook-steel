@@ -17,7 +17,7 @@ namespace Ook.Steel.ColumnBase
             new BaseNode("B7", "Base with anchor chairs", "Rigid. The anchors stand on chairs: ribs and a thick plate above the base plate. Long anchors stretch evenly; for large tension."),
             new BaseNode("V1", "Post welded to an embedded plate or to steel", "Pinned. The post is welded to a plate cast into the concrete, or to the steel it stands on. No anchors to set out."),
             new BaseNode("V2", "Two angles welded to the post", "Pinned. An angle on each side, welded to the post and anchored to the floor. The post is set out exactly before the anchors are drilled."),
-            new BaseNode("V3", "Two angles bolted to the post", "Pinned. An angle on each side, bolted to the post and anchored to the floor. No welding; also for thin walls and galvanized posts."),
+            new BaseNode("V3", "Angles bolted to the post", "Pinned. An angle on each side or on one side only, bolted to the post and anchored to the floor. No welding; also for thin walls and galvanized posts."),
             new BaseNode("V4", "One angle on the inner side", "Pinned. One angle welded to the inner side of the post, the outer side stays free, for example for sandwich panels of a facade."),
             new BaseNode("V5", "Shoe with bolts through the post", "Pinned. A base plate with upright plates, the post is held by bolts. The shoe is fixed first, the post is set later."),
             new BaseNode("V6", "Post in front of the slab edge", "Pinned. The post runs down past the edge of the slab. One angle bolted to its inner flange, or two angles beside a tube, are anchored to the top of the slab.") };

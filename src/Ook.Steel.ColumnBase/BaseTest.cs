@@ -82,6 +82,12 @@ namespace Ook.Steel.ColumnBase
                     {
                         var q = new ParamSet(rec.Params); q.Set("key", true); q.Set("cage", true); q.Set("cg2", true); type.Evaluate(c, q); rec = Flow.Run(d, type, m, q, rec, type.Title); errs.AddRange(Verify(d, rec, "with key and cage")); Place("rebuild");
                     }
+                    // one angle on every side in turn (V3 with its tick), as chosen in the window
+                    if (code == "V3" || code == "V4") foreach (var side in c.Plan().Names)
+                    {
+                        var rule = new ConnTemplate { Kind = type.Kind, Name = "", Values = new ParamSet(p) { ["face"] = side, ["one"] = "1" }, Auto = new HashSet<string>(BaseRules.Fields(code, c).Where(f => f.Kind == FieldKind.Number).Select(f => f.Key)) };
+                        var q = AutoSize.Resolve(rule, type, d, c); q.Remove(Templates.Key); type.Evaluate(c, q); rec = Flow.Run(d, type, m, q, rec, type.Title); errs.AddRange(Verify(d, rec, "side " + side)); Place("side " + side);
+                    }
                     if (Check.Blocking(type.Evaluate((BaseCtx)type.Analyze(d, m), rec.Params), rec.Params) is Check e) errs.Add("check after the build: " + e.Text);
                     var parts = rec.Parts.ToList(); using (var t = new Transaction(d, "delete")) { SelfTest.Quiet(t); t.Start(); type.Restore(d, rec); Flow.DeleteParts(d, rec); if (t.Commit() != TransactionStatus.Committed) errs.Add("not deleted"); }
                     if (parts.Any(i => d.GetElement(i) != null)) errs.Add("parts left after deleting"); if (Math.Abs(U.Mm(ColumnBottom.Level(col) - was)) > 0.05 || Math.Abs(Volume(col) - vol) > 1e-6) errs.Add("the column is not as before");
