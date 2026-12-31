@@ -17,7 +17,7 @@ namespace Ook.Steel.BeamBeam
 
         /// <summary>Names of all pictures: the code of the type, a dot and what differs.</summary>
         public static readonly string[] Names = { "G1", "G1.two", "G1.low", "G1.equal", "G1.up", "G1.down", "G1.skew", "G1.turn", "G1.u", "G1.end", "G3", "G3.two", "G4", "G4.two", "G5", "G5.two", "G6", "G6.two", "G7", "G8", "G8.two", "M2", "M4",
-            "L1", "L2", "L3", "N1", "Q1", "Q1.less", "Q1.uu", "Q1.uq", "Q1.side", "Q1.under", "Q1.on", "Q2", "Q2.i", "Q3", "Q4", "Q4.angle", "Q5", "Q5.post", "Q6", "Q6.on", "Q7", "Q7.u" };
+            "L1", "L2", "L3", "L4", "L4.slope", "L4.joint", "L4.q", "L5", "L5.level", "L5.joint", "L6", "L6.i", "L6.sides", "L6.joint", "L1.purlin", "L2.purlin", "Q4.i", "N1", "Q1", "Q1.less", "Q1.uu", "Q1.uq", "Q1.side", "Q1.under", "Q1.on", "Q2", "Q2.i", "Q3", "Q4", "Q4.angle", "Q5", "Q5.post", "Q6", "Q6.on", "Q7", "Q7.u" };
         static string Variant(string code, JointData d)
         {
             if (d == null) return code; var j = d.J; Sec m = j.M.C, s = j.S.C;
@@ -30,6 +30,9 @@ namespace Ook.Steel.BeamBeam
                 case "Q1":
                     if (j.M.Post) return "Q1.side"; if (Math.Abs(j.Up.X) > 0.7) return j.Up.X > 0 ? "Q1.on" : "Q1.under"; if (m.S == Shape.U) return s.S == Shape.U ? "Q1.uu" : "Q1.uq"; return j.S.Half(new Iso.P3(0, 0, 1)) < 0.9 * j.Fy ? "Q1.less" : code;
                 case "Q2": return m.S == Shape.Q ? code : "Q2.i";
+                case "L1": return PurlinRules.Light(j) && s.S == Shape.I ? "L1.purlin" : code; case "L2": return PurlinRules.Light(j) && s.S == Shape.I ? "L2.purlin" : code; case "Q4": return m.S == Shape.I ? "Q4.i" : code;
+                case "L4": return d.Two ? "L4.joint" : s.S == Shape.Q ? "L4.q" : Math.Abs(j.Up.Y) > 0.03 ? "L4.slope" : code; case "L5": return d.Two ? "L5.joint" : Math.Abs(j.Up.Y) > 0.03 ? code : "L5.level";
+                case "L6": return d.Two ? "L6.joint" : s.Open ? "L6.i" : new JBuilder(code, j, new Ook.Steel.Core.Storage.ParamSet()).OnLugs ? "L6.sides" : code;
                 case "Q5": return Math.Abs(j.Up.Z) > 0.7 ? code : "Q5.post";
                 case "Q6": return j.Up.X > 0.7 ? "Q6.on" : code;
                 case "Q7": return m.S == Shape.U ? "Q7.u" : code;

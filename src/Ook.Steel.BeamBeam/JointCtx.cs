@@ -42,18 +42,18 @@ namespace Ook.Steel.BeamBeam
         /// <summary>The joint of a type between the members (two in any order, or three when it was built with an opposite beam).</summary>
         public static JointCtx Of(Document doc, IList<Element> members, string code)
         {
-            if (members.Count < 2) throw new OokException("Select two members that meet."); var a = Read(members[0]); var b = Read(members[1]); var meet = JointRules.MeetOf(code);
-            if (meet == Meet.Over && JointData.Above(a, b)) (a, b) = (b, a);
+            if (members.Count < 2) throw new OokException("Select two members that meet."); var a = Read(members[0]); var b = Read(members[1]); var meet = JointRules.MeetOf(code); bool purlin = JointRules.Purlin(code), over = meet == Meet.Over || purlin;
+            if (over && JointData.Above(a, b)) (a, b) = (b, a);
             Bar c = members.Count > 2 ? Read(members[2]) : null; var j = new JointCtx(); bool found = false;
             if (c == null && JointRules.Both(code))
             {
-                Bar m = a, s = b; if (meet != Meet.Over && JointGeo.Main(a, b) is Bar main && main.Src == b.Src) (m, s) = (b, a);
-                c = Opposite(doc, m, s, meet == Meet.Over); found = c != null;
-                if (found && Connected(doc, m, c)) { if (code == "G5" || code == "G6" || meet == Meet.Over) throw new OokException($"The opposite beam {Ids.Value(((Element)c.Src).Id)} already has a connection: delete it first."); c = null; found = false; }
+                Bar m = a, s = b; if (!over && JointGeo.Main(a, b) is Bar main && main.Src == b.Src) (m, s) = (b, a);
+                c = Opposite(doc, m, s, over); found = c != null;
+                if (found && Connected(doc, m, c)) { if (code == "G5" || code == "G6" || over) throw new OokException($"The opposite beam {Ids.Value(((Element)c.Src).Id)} already has a connection: delete it first."); c = null; found = false; }
             }
             if (found)
                 try { j.Set(code, a, b, c); }
-                catch (OokException) when (meet != Meet.Over && Fits(code, a, b)) { c = null; found = false; j = new JointCtx(); j.Set(code, a, b, null); }   // the opposite beam does not suit this type: it stays for a joint of its own
+                catch (OokException) when (!over && Fits(code, a, b)) { c = null; found = false; j = new JointCtx(); j.Set(code, a, b, null); }   // the opposite beam does not suit this type: it stays for a joint of its own
             else j.Set(code, a, b, c);
             if (found && Flow.Mass && Ids.Value(((Element)c.Src).Id) is long id && members.All(e => Ids.Value(e.Id) != id) && id < Ids.Value(((Element)j.J.S.Src).Id)) throw new OokException("Built together with beam " + id + " (one connection for both beams).");
             j.E = members.Take(2).ToList(); if (j.J.S2 != null) j.E.Add((Element)j.J.S2.Src); return j;

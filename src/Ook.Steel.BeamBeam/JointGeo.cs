@@ -61,11 +61,13 @@ namespace Ook.Steel.BeamBeam
         /// <summary>The member runs away from t toward its longer side.</summary>
         static Bar Away(Bar a, double t) => (a.T1 - t >= t - a.T0 ? a.Moved(t) : a.Moved(t).Turned());
 
+        /// <summary>Half of a member toward the other one when it rests on it; turned about its axis it still counts as lying there (the types then ask to turn it back).</summary>
+        static double Resting(Bar b, P3 n) => Math.Max(Math.Abs(n.Dot(b.D)) * b.C.H, Math.Abs(n.Dot(b.W)) * b.C.B) / 2;
         /// <summary>The place where two members meet; second: another member that comes from the other side (null: none).
         /// Throws with the reason when they do not meet in this way.</summary>
         public static Joint Of(Bar a, Bar b, Meet want, Bar second = null)
         {
-            var (ta, tb, gap, n) = Cross(a, b); double ha = a.Half(n), hb = b.Half(n), sin = Math.Max(0.2, Len(a.A.Cross(b.A))); bool stacked = Math.Abs(gap) > ha + hb - 3;
+            var (ta, tb, gap, n) = Cross(a, b); double sin = Math.Max(0.2, Len(a.A.Cross(b.A))); bool stacked = Math.Abs(gap) > Resting(a, n) + Resting(b, n) - 3;
             double ia = Inside(a, ta), ib = Inside(b, tb), wa = b.Half(a.A) / sin, wb = a.Half(b.A) / sin;   // half width of the other member along this one
             if (ia < -Pairs.ReachMm - wa || ib < -Pairs.ReachMm - wb) throw new OokException("The members do not reach each other (a gap of up to 250 mm is fine).");
             bool endA = ia <= wa + Near, endB = ib <= wb + Near;
@@ -133,7 +135,7 @@ namespace Ook.Steel.BeamBeam
                 var o = m.P + m.A * tm; var a = Away(c, tc); var x = Away(s, (o - s.P).Dot(s.A)); if (a.A.Dot(x.A) > -0.9995) return false;
                 var off = c.P - s.P; off = off - x.A * off.Dot(x.A); if (Math.Abs(off.Dot(m.A)) > 1.5) return false;   // the webs in one line
                 double most = m.Half(a.A) + Near; if (Inside(c, tc) > most || Inside(c, tc) < -Pairs.ReachMm - most) return false;
-                var n = m.A.Cross(c.A).Unit(); bool stacked = Math.Abs(gap) > m.Half(n) + c.Half(n) - 3; return stacked == over && (!over || Math.Sign((c.P + c.A * tc - o).Dot(n)) == Math.Sign((s.P + x.A * ((o - s.P).Dot(x.A)) - o).Dot(n)));
+                var n = m.A.Cross(c.A).Unit(); bool stacked = Math.Abs(gap) > Resting(m, n) + Resting(c, n) - 3; return stacked == over && (!over || Math.Sign((c.P + c.A * tc - o).Dot(n)) == Math.Sign((s.P + x.A * ((o - s.P).Dot(x.A)) - o).Dot(n)));
             }
             catch (OokException) { return false; }
         }

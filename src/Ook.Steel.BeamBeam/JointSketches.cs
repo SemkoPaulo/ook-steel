@@ -21,7 +21,8 @@ namespace Ook.Steel.BeamBeam
             var u = new Sec { S = Shape.U, H = 120, B = 55, Tw = 7, Tf = 9, TfTip = 8, R = 9, Web0 = -27.5, Web1 = -20.5 }; Sec m = I(400, 180, 8.6, 13.5, 21), s = I(300, 150, 7.1, 10.7, 15);
             if (code == "G8") m = Q(200, 8); if (code == "N1") { m = I(300, 150, 7.1, 10.7, 15); s = I(114, 120, 5, 8, 12); } if (code[0] == 'Q') { m = Q(100, 5); s = code == "Q3" ? Q(80, 5) : code == "Q7" ? u : Q(100, 5); } if (code == "G7" || code == "M2") s = I(240, 120, 6.2, 9.8, 15); if (code == "G8") s = I(200, 100, 5.6, 8.5, 12);
             Bar B(Sec c, P3 p, P3 a, P3 d, double t0, double t1, bool post = false) => new Bar { C = c, P = p, A = a, D = d, W = a.Cross(d), T0 = t0, T1 = t1, Post = post, Src = new object() };
-            double z = m.H / 2 - s.H / 2; bool ends = code == "Q5", over = code == "L1" || code == "L2" || code == "Q4"; if (over) z = m.H / 2 + s.H / 2; if (code == "L3") z = -m.H / 2 - s.H / 2;
+            var deep = new Sec { S = Shape.U, H = 200, B = 80, Tw = 6, Tf = 11, TfTip = 11, R = 13, Web0 = -40, Web1 = -34 }; if (JointRules.Purlin(code)) { m = I(300, 150, 7.1, 10.7, 15); s = code == "L6" ? Q(100, 5) : deep; }
+            double z = m.H / 2 - s.H / 2; bool ends = code == "Q5", over = JointRules.Lies(code); if (over) z = m.H / 2 + s.H / 2 + (code == "L5" || code == "L6" ? 10 : 0); if (code == "L3") z = -m.H / 2 - s.H / 2;
             if (code == "Q7") { var b = B(u, new P3(0, m.B / 2 + u.B / 2, 0), Ex, Ez, -1500, 1500); b.W = Ey; return JointData.Of(code, B(m, new P3(0, 0, 0), Ez, Ex, -1500, 1500, true), b); }
             if (code == "N1") return JointData.Of(code, B(m, new P3(0, 0, 0), Ey, Ez, -2000, 2000), B(s, new P3(0, 0, 0), Ez, Ey, m.H / 2, 3000, true));
             var main = B(m, new P3(0, 0, 0), Ey, Ez, ends ? 0 : -2000, 2000); var beam = B(s, new P3(0, 0, z), Ex, Ez, over && code != "L2" || code == "L3" ? -2000 : code == "L2" ? 5 : 0, 2000);

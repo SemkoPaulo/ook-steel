@@ -40,7 +40,7 @@ namespace Ook.Steel.BeamBeam
         public void Prepare(Document doc, ParamSet p)
         {
             FamilyService.PrepareStandard(doc, p.B("welds")); CutterFamily.Ensure(doc);
-            if (Code != "G6" && Code != "Q3" && !(Code == "Q4" && p.B("blt"))) return;
+            if (Code != "G6" && Code != "Q3" && Code != "L4" && !(Code == "Q4" && p.B("blt"))) return;
             var a = Size(p.S("angle")); using (var t = new Transaction(doc, "Load Ook angle families")) { t.Start(); AngleFamily.Ensure(doc, a.Equal, a.En); t.Commit(); }
         }
 

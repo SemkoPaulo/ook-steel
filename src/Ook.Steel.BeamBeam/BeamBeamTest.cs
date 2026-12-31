@@ -42,6 +42,21 @@ namespace Ook.Steel.BeamBeam
             yield return ("tube main beam, skew, both sides", "G8", 't', new[] { main('Q', 200), beam('I', 160, 0, 1, 2000 * T15), beam('I', 160, 0, -1, -2000 * T15) });
             yield return ("lying on it", "L1", 'o', new[] { main('I', 300), B('I', 200, -2000, 0, 0, 2000, 0, 0) });
             yield return ("two on it", "L2", 'o', new[] { main('I', 300), beam('I', 200, 5), beam('I', 200, 5, -1) });
+            // purlins: level, on a slope of 12°, with a gap of 10 mm for the plate (O), two that meet, one that ends on the axis of the rafter
+            double z12 = 2000 * Math.Tan(Math.PI / 15); M slope(char s, double h) => B(s, h, 0, -2000, -z12, 0, 2000, z12); M run(char s, double h, double x0 = -2000, double x1 = 2000) => B(s, h, x0, 0, 0, x1, 0, 0);
+            yield return ("channel purlin", "L4,L5,L1", 'o', new[] { main('I', 300), run('U', 200) });
+            yield return ("channel purlin on a slope", "L4,L5,L1", 'o', new[] { slope('I', 300), run('U', 200) });
+            yield return ("channel purlin on a slope, gap", "L5,L4,L6", 'O', new[] { slope('I', 300), run('U', 160) });
+            yield return ("two channel purlins on a slope", "L4,L5", 'o', new[] { slope('I', 300), run('U', 200, 5), run('U', 200, -2000, -5) });
+            yield return ("tube purlin", "L4,L6,Q4", 'o', new[] { main('I', 300), run('Q', 100) });
+            yield return ("tube purlin on a slope, gap", "L6,L4", 'O', new[] { slope('I', 300), run('Q', 100) });
+            yield return ("two tube purlins on a slope", "L4,L6", 'o', new[] { slope('I', 300), run('Q', 100, 5), run('Q', 100, -2000, -5) });
+            yield return ("tube purlin on a tube, slope", "L4,Q4", 'o', new[] { slope('Q', 100), run('Q', 60) });
+            yield return ("purlin that ends here", "L4,L5,L1", 'o', new[] { slope('I', 300), run('U', 200, 0) });
+            yield return ("tube purlin that ends here", "L6,L4,Q4", 'o', new[] { slope('I', 300), run('Q', 100, 0) });
+            yield return ("I purlin on a slope", "L1", 'o', new[] { slope('I', 300), run('I', 160) });
+            yield return ("I purlin on a slope, gap", "L6,L1", 'O', new[] { slope('I', 300), run('I', 160) });
+            yield return ("two I purlins on a slope", "L2", 'o', new[] { slope('I', 300), run('I', 160, 5), run('I', 160, -2000, -5) });
             yield return ("hung under it", "L3", 'u', new[] { main('I', 300), B('I', 200, -2000, 0, 0, 2000, 0, 0) });
             foreach (var h in new double[] { 60, 100 })
             {
@@ -153,17 +168,24 @@ namespace Ook.Steel.BeamBeam
             return best;
         }
 
-        /// <summary>Moves the test members so that they stand as the place asks: t level tops, c middle lines at one level, o the others on the first one, u under it,
+        /// <summary>Moves the test members so that they stand as the place asks: t level tops, c middle lines at one level, o the others on the first one (O: 10 mm above it), u under it,
         /// n middle lines meet, p the first (a post) ends under the second, P the second (a post) stands on the first, s the second beside the first.</summary>
         static void Set(Document doc, List<Element> e, char how)
         {
             var a = JointCtx.Read(e[0]); var up = new Ook.Steel.Core.UI.Iso.P3(0, 0, 1); void Move(Element x, double dx, double dy, double dz) { if (Math.Abs(dx) + Math.Abs(dy) + Math.Abs(dz) > 0.01) ElementTransformUtils.MoveElement(doc, x.Id, new XYZ(U.Ft(dx), U.Ft(dy), U.Ft(dz))); }
+            // on the main member, turned with it about its own axis as a purlin on a rafter is
+            void Lay(Element x, double gap)
+            {
+                var n = Math.Abs(a.D.Z) >= Math.Abs(a.W.Z) ? a.D : a.W; if (n.Z < 0) n = n * -1; double deg = Math.Acos(Math.Min(1, n.Z)); var b = JointCtx.Read(x);
+                if (deg > 0.001) foreach (var v in new[] { deg, -deg }) { x.get_Parameter(BuiltInParameter.STRUCTURAL_BEND_DIR_ANGLE).Set(v); doc.Regenerate(); b = JointCtx.Read(x); if (Math.Max(Math.Abs(b.D.Dot(n)), Math.Abs(b.W.Dot(n))) > 0.99999) break; }
+                double at = a.P.Z + (b.P.Y - a.P.Y) * a.A.Z / a.A.Y; Move(x, 0, 0, at + (a.Half(n) + b.Half(n) + gap) / n.Z - b.P.Z);
+            }
             foreach (var x in e.Skip(1))
             {
                 var b = JointCtx.Read(x); double ha = a.Half(up), hb = b.Half(up), za = a.P.Z, zb = b.P.Z; if (Math.Abs(b.A.Z) > 0.02 && !b.Post) zb = (b.P + b.A * ((a.P.X - b.P.X) / b.A.X)).Z;
                 switch (how)
                 {
-                    case 't': Move(x, 0, 0, za + ha - zb - hb); break; case 'c': Move(x, 0, 0, za - zb); break; case 'o': Move(x, 0, 0, za + ha + hb - zb); break; case 'u': Move(x, 0, 0, za - ha - hb - zb); break;
+                    case 't': Move(x, 0, 0, za + ha - zb - hb); break; case 'c': Move(x, 0, 0, za - zb); break; case 'o': case 'O': Lay(x, how == 'O' ? 10 : 0); break; case 'u': Move(x, 0, 0, za - ha - hb - zb); break;
                     case 'n': if (!a.Post) Move(x, 0, 0, za - zb); else Move(x, 0, a.P.Y - b.P.Y, 0); break;
                     case 'p': { double top = Math.Max((a.P + a.A * a.T0).Z, (a.P + a.A * a.T1).Z); Move(x, 0, a.P.Y - b.P.Y, top + hb - zb); break; }
                     case 'P': { double low = Math.Min((b.P + b.A * b.T0).Z, (b.P + b.A * b.T1).Z); x.get_Parameter(BuiltInParameter.FAMILY_BASE_LEVEL_OFFSET_PARAM)?.Set(x.get_Parameter(BuiltInParameter.FAMILY_BASE_LEVEL_OFFSET_PARAM).AsDouble() + U.Ft(za + ha - low)); Move(x, 0, a.P.Y - b.P.Y, 0); break; }

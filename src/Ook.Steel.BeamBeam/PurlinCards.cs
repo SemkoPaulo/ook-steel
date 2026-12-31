@@ -9,7 +9,7 @@ namespace Ook.Steel.BeamBeam
     /// the viewer looks at the -x side of the purlin.</summary>
     public static class PurlinCards
     {
-        public static readonly string[] Names = { "L4", "L4.slope", "L4.joint", "L4.q", "L5", "L5.joint", "L6", "L6.i", "L6.sides", "L6.joint", "L1.purlin", "L2.purlin", "Q4.i" };
+        public static readonly string[] Names = { "L4", "L4.slope", "L4.joint", "L4.q", "L5", "L5.level", "L5.joint", "L6", "L6.i", "L6.sides", "L6.joint", "L1.purlin", "L2.purlin", "Q4.i" };
         const double Hm = 330, Bm = 170, Tm = 13, Wm = 8, H = 200, T = 11, S = 7, U = 75, I = 100, Q = 60, Y0 = -400, Y1 = 330;
 
         static Iso Rafter(double slope = 0, double x0 = -300, double x1 = 330) { var s = new Iso(); return s.At(0, 0, 0, 90, slope).BeamI(x0, x1, 0, Hm, Bm, Tm, Wm, Iso.Column); }
@@ -74,7 +74,7 @@ namespace Ook.Steel.BeamBeam
         {
             switch (n)
             {
-                case "L4": return L4(); case "L4.slope": return L4(10); case "L4.joint": return L4(0, true); case "L4.q": return L4Tube(); case "L5": return L5(14); case "L5.joint": return L5(0, true);
+                case "L4": return L4(); case "L4.slope": return L4(10); case "L4.joint": return L4(0, true); case "L4.q": return L4Tube(); case "L5": return L5(14); case "L5.level": return L5(0); case "L5.joint": return L5(0, true);
                 case "L6": return L6('Q', false); case "L6.i": return L6('I', false, false, 8); case "L6.sides": return L6('Q', true); case "L6.joint": return L6('Q', false, true);
                 case "L1.purlin": return Flanges(8); case "L2.purlin": return Over(0); case "Q4.i": return Welded(); default: return null;
             }

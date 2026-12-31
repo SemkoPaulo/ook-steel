@@ -193,7 +193,7 @@ namespace Ook.Steel.BeamBeam
                 case "G5": EndPlates(); break; case "G6": Cleats(); break;
                 case "G7": foreach (var s in Sides) { Fin(s, Xw(s) + D("gap"), false, true); Seat(s, Xw(s) + D("gap"), 1); } break;
                 case "M2": TopPlate(); break; case "M4": Stubs(); break;
-                case "L1": case "L3": Lying(); break; case "L2": Meeting(); break; case "N1": Standing(); break;
+                case "L1": case "L3": Lying(); break; case "L2": Meeting(); break; case "L4": OnAngle(); break; case "L5": OnPlate(); break; case "L6": BelowPlate(); break; case "N1": Standing(); break;
                 case "Q1": Welded(); break; case "Q2": Tongue(); break; case "Q3": SideAngle(); break; case "Q4": Crossing(); break; case "Q5": Mitre(); break; case "Q6": EndPlate(); break; case "Q7": Lapped(); break;
                 default: throw new OokException("Unknown joint type " + Code);
             }
@@ -414,10 +414,10 @@ namespace Ook.Steel.BeamBeam
         void Lying()
         {
             Sec m = M, c = J.S.C; double zm = m.H / 2, zs = J.S.P.Z - c.H / 2, gap = zs - zm, gm = D("gm"), gs = D("gb"); int d = Dia; P3 om = J.M.P, os = J.S.At(J.S.Reach(0), 0, 0); double px = 0, py = os.Y;
-            var xs = FlangeRows(m, gm).Select(w => w * J.M.W.X).ToArray(); var ys = FlangeRows(c, gs).Select(w => py + w * J.S.W.Y).ToArray(); double pack = Packer(zm, gap, Math.Max(m.B, 2 * D("ep")), c.B, new P3(px, py, 0));
+            var xs = FlangeRows(m, gm).Select(w => w * J.M.W.X).ToArray(); var ys = FlangeRows(c, gs).Select(w => py + w * J.S.W.Y).ToArray(); double pack = Packer(zm, gap, Math.Max(m.B, 2 * D("ep")), c.B, new P3(px, py, 0)); RunOut(xs, xs.Max(Math.Abs) + 1.5 * Detailing.D0(d));
             foreach (var x in xs) foreach (var y in ys) { double fm = FlangeAt(m, x * Math.Sign(J.M.W.X), d), fs = FlangeAt(c, (y - py) * Math.Sign(J.S.W.Y), d); Bolt(_plain, "s0", new P3(x, y, zs + fs), Z, X, fs + fm + Math.Max(0, gap)); }
             FlangeRule("Bolts in the main flange", m, gm, d); FlangeRule("Bolts in the flange of the upper beam", c, gs, d); if (pack > 0) Detailing.EdgeMin(L.Checks, "Bolt to the edge of the packing plate", Math.Round(Math.Max(m.B, 2 * D("ep")) / 2 - xs.Max(Math.Abs), 2), d);
-            RibsHere(om, os); if (J.S.T0 > -m.B / 2 || J.S.T1 < m.B / 2) { double e = Math.Min(-J.S.T0, J.S.T1) - xs.Max(Math.Abs); Detailing.EdgeMin(L.Checks, "Bolt to the beam end", Math.Round(e, 2), d); }
+            RibsHere(om, os); 
             if (J.M.T0 > -c.B / 2 || J.M.T1 < c.B / 2) { double e = Math.Min(-J.M.T0, J.M.T1) - ys.Max(Math.Abs); Detailing.EdgeMin(L.Checks, "Bolt to the end of the main beam", Math.Round(e, 2), d); }
             Dim(1, "gm", new P3(xs.Length > 1 ? xs[0] : J.M.W.X * m.Web1, ys[0], 0), new P3(xs[xs.Length - 1], ys[0], 0)); Dim(2, "gb", new P3(0, ys.Length > 1 ? ys[0] : py + J.S.W.Y * c.Web1, zm), new P3(0, ys[ys.Length - 1], zm));
         }
@@ -517,7 +517,7 @@ namespace Ook.Steel.BeamBeam
 
         void Crossing()
         {
-            var s = _plain; Sec c = s.C; double zm = J.Fy, hs = s.Half(Z), hy = s.Half(Y), mx = J.Fx, zs = J.S.P.Z - hs, y0 = J.S.At(J.S.Reach(0), 0, 0).Y, gap = zs - zm, flat = mx - (M.S == Shape.Q ? M.Cr : 1); int d = Dia; Rule(Math.Abs(gap) <= 1.5, Severity.Error, $"The members touch: gap {F(gap)} ≤ 1.5"); zs = zm;
+            var s = _plain; Sec c = s.C; double zm = J.Fy, hs = s.Half(Z), hy = s.Half(Y), mx = J.Fx, zs = J.S.P.Z - hs, y0 = J.S.At(J.S.Reach(0), 0, 0).Y, gap = zs - zm, flat = mx - (M.S == Shape.Q ? M.Cr : 1); int d = Dia; RunOut(null, flat); Rule(Math.Abs(gap) <= 1.5, Severity.Error, $"The members touch: gap {F(gap)} ≤ 1.5"); zs = zm;
             if (!P.B("blt"))
             {
                 double r = c.S == Shape.Q ? c.Cr : 0, sh = r <= Kf ? 0 : r - Math.Sqrt(r * r - (r - Kf) * (r - Kf));   /* the toe touches the rounded corner */ foreach (var i in Sg) Weld(s, "cross", "m", new P3(-flat, y0 + i * (hy - sh), zm), X, Z, Y * i, 2 * flat, Kf);

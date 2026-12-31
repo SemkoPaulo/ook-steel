@@ -23,6 +23,9 @@ static class Program
     {
         double k = skew * Math.PI / 180, s = slope * Math.PI / 180; var h = V(Math.Cos(k), Math.Sin(k), 0) * (back ? -1 : 1); var a = h * Math.Cos(s) + Z * Math.Sin(s); var d = h * -Math.Sin(s) + Z * Math.Cos(s); var c = S[n]; return BarOf(n, V(0, 0, zTop - c.H / 2 / Math.Cos(s)), a, d, t0, t1, false, flip);
     }
+    /// <summary>The whole joint on a slope: turned about the axis of the upper member.</summary>
+    static Bar Tilt(Bar b, double deg) { double k = deg * Math.PI / 180; P3 R(P3 p) => V(p.X, p.Y * Math.Cos(k) - p.Z * Math.Sin(k), p.Y * Math.Sin(k) + p.Z * Math.Cos(k)); b = b.Copy(); b.P = R(b.P); b.A = R(b.A); b.D = R(b.D); b.W = R(b.W); return b; }
+    static Bar LieDown(Bar b) { var d = b.D; b.D = b.W; b.W = d * -1; return b; }
     static Bar Main(string n, bool flip = false, double t0 = -2500, double t1 = 2500) => BarOf(n, V(0, 0, 0), Y, Z, t0, t1, false, flip);
     static Bar Post(string n, double t0, double t1, bool turn = false, bool flip = false) => BarOf(n, V(0, 0, 0), Z, turn ? Y : X, t0, t1, true, flip);
 
@@ -43,6 +46,16 @@ static class Program
             }
             yield break;
         }
+        if (JointRules.Purlin(code))
+        {
+            foreach (var m in new[] { "IPE200", "IPE300", "HEB200", "IPE400", "HEB300", "IPE600", "UPN300", "SHS100x5", "SHS150x8", "RHS300x200x10" }) foreach (var s in code == "L6" ? new[] { "SHS60x4", "SHS80x5", "SHS100x5", "RHS150x100x6", "SHS150x8", "IPE140", "IPE200", "HEA120", "UPN160" } : code == "L5" ? new[] { "UPN100", "UPN160", "UPE200", "UPN300" } : new[] { "UPN80", "UPN100", "UPN160", "UPE200", "UPN300", "SHS60x4", "SHS80x5", "SHS100x5", "RHS150x100x6", "SHS150x8" })
+                foreach (var gap in new[] { 0.0, 10 }) foreach (var slope in new[] { 0.0, 12, -28 })
+                {
+                    double z = H(m) + S[s].H + gap; string n = m + "+" + s + (gap > 0 ? " gap" : "") + (slope != 0 ? " slope" + slope : ""); Case T(string more, Bar b, Bar c = null) => C(n + more, Tilt(Main(m), slope), Tilt(b, slope), c == null ? null : Tilt(c, slope));
+                    yield return T("", Beam(s, z, t0: -2000)); yield return T(" joint", Beam(s, z, t0: 0), Beam(s, z, back: true, t0: 0, flip: s[0] == 'U')); if (slope == 12) { yield return T(" flip", Beam(s, z, t0: -2000, flip: true)); yield return T(" end", Beam(s, z, t0: 0)); if (s.StartsWith("RHS")) yield return T(" lying", LieDown(Beam(s, z - S[s].H / 2 + S[s].B / 2, t0: -2000))); }
+                }
+            yield return C("twisted", Tilt(Main("IPE300"), 12), Beam("UPE200", H("IPE300") / Math.Cos(12 * Math.PI / 180) + 200, t0: -2000)); yield break;
+        }
         if (code[0] == 'L')
         {
             foreach (var m in mains.Concat(new[] { "UPN300", "IPE200" })) foreach (var s in secs) foreach (var gap in new[] { 0.0, 10 })
@@ -55,7 +68,7 @@ static class Program
             yield return C("under", Main("IPE300"), Post("HEA120", -3000, -150, true)); yield break;
         }
         string[] small = { "SHS60x4", "SHS80x5", "SHS100x5", "RHS150x100x6", "SHS150x8", "UPN80", "UPN100", "UPN160" };
-        if (code == "Q4") { foreach (var m in small) foreach (var s in small) { yield return C(m + "+" + s, Main(m), Beam(s, H(m) + S[s].H, t0: -1500)); yield return C(m + "+" + s + " flip", Main(m, true), Beam(s, H(m) + S[s].H, t0: -1500, flip: true)); } yield break; }
+        if (code == "Q4") { foreach (var m in small.Concat(new[] { "IPE200", "IPE300", "HEB300" })) foreach (var s in small) { yield return C(m + "+" + s + " slope12", Tilt(Main(m), 12), Tilt(Beam(s, H(m) + S[s].H, t0: 0), 12)); yield return C(m + "+" + s, Main(m), Beam(s, H(m) + S[s].H, t0: -1500)); yield return C(m + "+" + s + " flip", Main(m, true), Beam(s, H(m) + S[s].H, t0: -1500, flip: true)); } yield break; }
         if (code == "Q5") { foreach (var m in small) { yield return C(m, Main(m, t0: 0), Beam(m, H(m))); yield return C(m + " post", Post(m, -3000, 0), Beam(m, H(m))); yield return C(m + " back", Main(m, t1: 0), Beam(m, H(m), back: true)); } yield break; }
         if (code == "Q7") { foreach (var m in small) foreach (var s in new[] { "UPN80", "UPN100", "UPN160", "UPE200" }) foreach (var turn in new[] { false, true }) foreach (var flip in new[] { false, true }) { var p = Post(m, -1500, 1500, turn, flip); double off = p.Half(Y) + S[s].B / 2; var b = BarOf(s, V(0, off, 0), X, Z, -1500, 1500); if (b.W.Y < 0) b.W = b.W * -1; yield return C($"{m}+{s}{(turn ? " turned" : "")}{(flip ? " flip" : "")}", p, b); } yield break; }
         foreach (var m in small.Concat(new[] { "IPE200", "HEB200", "IPE400" })) foreach (var s in code == "Q6" ? small.Concat(new[] { "HEA120" }) : small)
