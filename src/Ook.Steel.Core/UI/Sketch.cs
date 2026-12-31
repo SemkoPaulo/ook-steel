@@ -201,6 +201,9 @@ namespace Ook.Steel.Core.UI
             _dims.Add(new Dim { X1 = x, Y1 = y, X2 = lx, Y2 = ly, Leader = true, Lx = lx + (lx >= x ? 6 : -6), Ly = ly + 3, Key = key, Label = label });
             return this;
         }
+        readonly List<(double x, double y, string text, Ink3 ink, bool bold)> _captions = new List<(double, double, string, Ink3, bool)>();
+        /// <summary>Words centred on a point (SidePlan: the names of the sides). For pictures without counted rows and widening.</summary>
+        public Sketch Caption(double x, double y, string text, Ink3 ink, bool bold) { _captions.Add((x, y, text, ink, bold)); return this; }
         /// <summary>Plain text note (e.g. "n rows").</summary>
         public Sketch Note(double x, double y, string text)
         {
@@ -534,6 +537,7 @@ namespace Ook.Steel.Core.UI
                         break;
                 }
             }
+            foreach (var t in _captions) sb.Append($"<text x=\"{F(t.x)}\" y=\"{F(t.y + 4)}\" text-anchor=\"middle\" font-size=\"12\" font-weight=\"{(t.bold ? 700 : 400)}\" fill=\"{t.ink.Css}\" font-family=\"Segoe UI,Arial\">{t.text}</text>");
             foreach (var d in _dims)
             {
                 bool on = d.Key == active && d.Key != "";
@@ -625,6 +629,11 @@ namespace Ook.Steel.Core.UI
                         break;
                 }
                 c.Children.Add(s);
+            }
+            foreach (var t in _captions)
+            {
+                var words = new TextBlock { Text = t.text, Width = 100, TextAlignment = TextAlignment.Center, FontSize = 12, FontWeight = t.bold ? FontWeights.Bold : FontWeights.Normal, Foreground = new SolidColorBrush(C(t.ink)) };
+                Canvas.SetLeft(words, t.x - 50); Canvas.SetTop(words, t.y - 8); c.Children.Add(words);
             }
             foreach (var d in _dims)
             {

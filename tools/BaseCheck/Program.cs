@@ -81,8 +81,28 @@ static class Program
             var fail = BaseRules.Evaluate(code, b, p).Where(k => k.Level >= Severity.Warning).ToList();
             void Look(string what, ParamSet q) { runs++; var x = BaseRules.Of(code, b, q); var bad = Geometry(code, c, q, x, x.Make()); if (bad.Count > 0) { wrong++; Console.WriteLine($"{code} {name}{what}: BAD " + string.Join("; ", bad.Take(6))); } }
             Look("", p); if (fields.Any(f => f.Key == "key")) { var k = new ParamSet(p); k.Set("key", true); k.Set("cage", true); k.Set("cg2", true); k = auto.Tune(k, new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number || f.Kind == FieldKind.Choice).Select(f => f.Key))); var e = BaseRules.Evaluate(code, b, k).Where(z => z.Level == Severity.Error).ToList(); if (e.Count == 0) Look(" +key+cage", k); else if (verbose) Console.WriteLine($"{code} {name} +key: {e[0].Text}"); }
+            // every side; V3 also with one angle, through the same solver as the window
+            if (code == "V3" || code == "V4" || code == "V6") foreach (var side in b.Plan().Names)
+            {
+                var v = new ParamSet(p); v["face"] = side; v.Set("one", true); var free = new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number).Select(f => f.Key)); var r = auto.Solve(new ParamSet(p), v, free);
+                Look(" side " + side, r); var e = BaseRules.Evaluate(code, b, r).Where(z => z.Level >= Severity.Warning).ToList(); if (e.Count > fail.Count) Console.WriteLine($"{code} {name} side {side}: " + string.Join(" | ", e.Select(z => z.Level + " " + z.Text)));
+                var l1 = BaseRules.Of(code, b, r).Make(); if (code != "V6" && (l1.Angles.Count != 1 || l1.Anchors.Count != 2)) { wrong++; Console.WriteLine($"{code} {name} side {side}: BAD {l1.Angles.Count} angles, {l1.Anchors.Count} anchors"); }
+                double yaw = b.YawOf(side) * Math.PI / 180; var mid = l1.Angles[0]; if (code != "V6" && (mid.DirB.X * Math.Cos(yaw) + mid.DirB.Y * Math.Sin(yaw)) < 0.99) { wrong++; Console.WriteLine($"{code} {name} side {side}: BAD the angle is on another side"); }
+                v.Set("one", false); var back = auto.Solve(new ParamSet(p), v, free); if (code == "V3" && (back.S("na") != p.S("na") || back.S("la") != p.S("la"))) { wrong++; Console.WriteLine($"{code} {name}: BAD the tick off again gives other sizes"); }
+            }
             if (fail.Count > 0 || moved.Count > 0) { notes++; Console.WriteLine($"{code} {name}: {(moved.Count > 0 ? "auto " + string.Join(", ", moved) : "")} ({clock.ElapsedMilliseconds} ms) {string.Join(" | ", fail.Select(k => k.Level + " " + k.Text))}"); }
             if (verbose) Console.WriteLine($"{code} {name}: " + string.Join("; ", p.Where(k => !k.Key.StartsWith("info_mem")).Select(k => k.Key + "=" + k.Value)));
+        }
+        if (args.Contains("sides"))   // the choice of a side in the dimensions window, posts turned in plan: BaseCheck sides V4 out.html
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var sh in new[] { Shape.I, Shape.U, Shape.Q }) foreach (var turn in new[] { 0, 90, 20, 45, 200, 292.5 })
+            {
+                var b = BaseSketches.Typical("V4", sh); b.Turn = turn; for (int i = 0; i < 4; i++) b.Sides[i] = Ook.Steel.Core.UI.SidePlan.NameOf(turn + 90 * i);
+                if (b.Sides.Distinct().Count() < 4) { wrong++; Console.WriteLine($"BAD {turn}: two sides with one name"); }
+                sb.Append($"<figure>{b.Plan().Picture(b.Sides[2]).ToSvg(300)}<figcaption>{sh} {turn}°: {b.Sides[2]}</figcaption></figure>");
+            }
+            System.IO.File.WriteAllText(args.First(a => a.EndsWith(".html")), sb.ToString()); return wrong;
         }
         if (args.FirstOrDefault(a => a.EndsWith(".html")) is string html)   // dimension sketches with their numbers
         {
@@ -93,6 +113,12 @@ static class Program
                 Func<string, string> num = k => fields.FirstOrDefault(f => f.Key == k) is FieldDef f ? f.Shown(p.S(k)) : null; var views = BaseSketches.Of(code, b); var seen = new HashSet<string>(views.SelectMany(v => v.sketch.DimKeys));
                 var none = fields.Where(f => f.Sym != "" && f.Kind != FieldKind.Info && f.Applies(fields, p) && !seen.Contains(f.Key)).Select(f => f.Key).ToList(); var (t, o) = (views.Sum(v => v.sketch.LabelProblems(null, num).touching), views.Sum(v => v.sketch.LabelProblems(null, num).leftOut));
                 if (none.Count + t + o > 0) { bad++; Console.WriteLine($"sketch {code} {name}: not shown {string.Join(",", none)}; labels touching {t}, left out {o}"); }
+                if (code == "V3" || code == "V4" || code == "V6") foreach (var side in b.Plan().Names)
+                {
+                    var q = new ParamSet(p); q["face"] = side; q.Set("one", true); var vs = BaseSketches.Of(code, b, q); var got = new HashSet<string>(vs.SelectMany(v => v.sketch.DimKeys)); var gone = fields.Where(f => f.Sym != "" && f.Kind != FieldKind.Info && f.Applies(fields, q) && !got.Contains(f.Key)).Select(f => f.Key).ToList(); int touch = vs.Sum(v => v.sketch.LabelProblems(null, num).touching);
+                    if (gone.Count + touch > 0) { bad++; Console.WriteLine($"sketch {code} {name} side {side}: not shown {string.Join(",", gone)}; touching {touch}"); }
+                    sb.Append($"<div>{code} {name} {side}<br>"); foreach (var (v, sk) in vs) sb.Append($"<figure>{sk.ToSvg(500, null, num)}<figcaption>{v}</figcaption></figure>"); sb.Append("</div>");
+                }
                 sb.Append($"<div>{code} {name}<br>"); foreach (var (v, sk) in views) sb.Append($"<figure>{sk.ToSvg(500, null, num)}<figcaption>{v}</figcaption></figure>"); sb.Append("</div>");
             }
             System.IO.File.WriteAllText(html, sb.ToString()); Console.WriteLine($"{bad} sketches with remarks");

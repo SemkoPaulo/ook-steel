@@ -64,6 +64,12 @@ namespace Ook.Steel.Core
         public string[] Inner;
         /// <summary>Field that keeps such a plate centred (its top below the beam top), moved while it is Auto.</summary>
         public string Centre;
+        /// <summary>Choice of a side: the window shows the member in plan above the list, and a click on a face chooses it.</summary>
+        public UI.SidePlan Side;
+        /// <summary>Automatic value that follows from other choices (one angle instead of two needs two anchors); null: the usual one stays.</summary>
+        public System.Func<ParamSet, string> Follow;
+        /// <summary>The dimension sketches are drawn anew when this value changes (ISwitchViews).</summary>
+        public bool Redraw;
         /// <summary>One of the few sizes a user usually sets: its row stands out in the dimensions window (Pavel 2026-12-23).</summary>
         public bool Main => Inner != null || MainKeys.Contains(Key);
         /// <summary>Bolt size and rows, thickness of the main plate, angle size, length and depth of haunch, stub and seat, shared by all subtypes.</summary>
@@ -105,13 +111,14 @@ namespace Ook.Steel.Core
         public int Pick(string val)
         {
             int i = Options.IndexOf(val ?? ""); if (i >= 0 || Options.Count == 0) return i;
+            if (Side != null) return System.Math.Max(0, Options.IndexOf(Side.Nearest(val)));
             double Num(string s) => U.TryParse((s ?? "").TrimStart('M'), out var v) ? v : double.NaN;
             double want = Num(val); if (double.IsNaN(want)) return 0;
             for (int k = 0; k < Options.Count; k++) if (!double.IsNaN(Num(Options[k])) && (i < 0 || System.Math.Abs(Num(Options[k]) - want) < System.Math.Abs(Num(Options[i]) - want))) i = k;
             return i < 0 ? 0 : i;
         }
         /// <summary>A value as the user reads it: two decimals, ticks as signs, options in the language of the window.</summary>
-        public string Shown(string v) => Kind == FieldKind.Bool ? (v == "1" || string.Equals(v, "true", System.StringComparison.OrdinalIgnoreCase) ? "✓" : "✗") : U.TryParse(v, out var d) ? U.F(d) : Lang.T(v ?? "");
+        public string Shown(string v) => Kind == FieldKind.Bool ? (v == "1" || string.Equals(v, "true", System.StringComparison.OrdinalIgnoreCase) ? "✓" : "✗") : U.TryParse(v, out var d) ? U.F(d) : Side != null ? v ?? "" : Lang.T(v ?? "");
         /// <summary>What is wrong with a number typed for this field; null: it can be a size. The checks of a type look at sizes that make sense: an empty field
         /// counted as 0 and a slip like 100000 only gave a warning (test of all fields, v129). usual: what the plugin takes for these members.</summary>
         public string Slip(string typed, double usual)
@@ -172,6 +179,12 @@ namespace Ook.Steel.Core
     public interface IDimViews
     {
         IList<(string name, UI.Sketch sketch)> DimViews { get; }
+    }
+
+    /// <summary>A subtype whose dimension sketches depend on a choice in the window (fields with Redraw). The names of the views stay the same.</summary>
+    public interface ISwitchViews
+    {
+        IList<(string name, UI.Sketch sketch)> DimViewsFor(object ctx, ParamSet p);
     }
 
     /// <summary>A subtype that also takes a channel beam: its picture and dimension sketches follow the picked members.</summary>

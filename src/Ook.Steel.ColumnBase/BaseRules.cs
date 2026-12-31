@@ -4,6 +4,7 @@ using System.Linq;
 using Ook.Steel.Core;
 using Ook.Steel.Core.Families;
 using Ook.Steel.Core.Storage;
+using Ook.Steel.Core.UI;
 
 namespace Ook.Steel.ColumnBase
 {
@@ -21,14 +22,30 @@ namespace Ook.Steel.ColumnBase
         public double[] Slab; public double SlabT;
         /// <summary>V6: distance from the axis to the edge of the slab, per side; NaN: not found.</summary>
         public double SlabEdge = double.NaN;
-        /// <summary>Names of the sides +x, +y, −x, −y for the user: the nearest axes of the model.</summary>
-        public string[] Sides = { "+X", "+Y", "−X", "−Y" };
+        /// <summary>Direction of +x in the model (degrees), and the names of the sides +x, +y, −x, −y for the user: the nearest sides of the ViewCube.</summary>
+        public double Turn; public string[] Sides = { "Right", "Back", "Left", "Front" };
         /// <summary>V6: the side where a slab was found; else the first one.</summary>
         public string Side0;
         public bool Post => IsPost(C);
         /// <summary>Post: the larger side of the section up to 150 mm (Pavel 2026-12-29); only the first choice in the window.</summary>
         public static bool IsPost(Sec c) => c.D <= 150.5;
-        public double YawOf(string side) { int i = Array.IndexOf(Sides, side); return i < 0 ? 0 : 90 * i; }
+        /// <summary>Faces that can carry an angle, for the window: all four of a square tube, the flanges of an open section.</summary>
+        public SidePlan Plan(bool keep = false)
+        {
+            double h = C.H / 2, w = C.B / 2, t = Math.Max(C.Tf, C.H / 20), a = C.Web0, b = Math.Max(C.Web1, C.Web0 + C.H / 25), k = C.Wall > 0 ? Math.Max(C.Wall, C.H / 20) : 0; bool q = C.S == Shape.Q;
+            double[] Box(double x, double y) => new[] { -x, -y, x, -y, x, y, -x, y };
+            return new SidePlan { Turn = Turn, HalfX = h, HalfY = w, Keep = keep, On = new[] { true, q, true, q }, Why = q ? "" : "An angle needs a flange: an open section offers two sides.",
+                Outline = q ? new[] { Box(h, w), Box(h - k, w - k) } : new[] { C.S == Shape.U ? new[] { -h, a, h, a, h, w, h - t, w, h - t, b, -h + t, b, -h + t, w, -h, w }
+                    : new[] { -h, -w, -h + t, -w, -h + t, a, h - t, a, h - t, -w, h, -w, h, w, h - t, w, h - t, b, -h + t, b, -h + t, w, -h, w } } };
+        }
+        public double YawOf(string side) => 90 * Plan().Face(side, out _);
+        /// <summary>The same post seen so that the chosen side of a tube lies to the right: the dimension sketches show every size on that side.</summary>
+        public BaseData Facing(string side)
+        {
+            int i = C.S == Shape.Q ? (int)Math.Round(YawOf(side) / 90) : 0; if (i == 0) return this;
+            var c = C.Copy(); if (i % 2 == 1) { c.H = C.B; c.B = C.H; } var s = Enumerable.Range(0, 4).Select(k => Sides[(i + k) % 4]).ToArray();
+            return new BaseData { C = c, Name = Name, Now = Now, Lean = Lean, SlabT = SlabT, SlabEdge = SlabEdge, Side0 = Side0, Turn = Turn + 90 * i, Sides = s };
+        }
     }
 
     /// <summary>Rules for anchors in concrete. Depth, spacing and edge distance: SNiP 2.09.03-85 (table 4 of its manual on anchor bolts), to which DBN V.2.6-198
@@ -55,6 +72,8 @@ namespace Ook.Steel.ColumnBase
         public static bool ForPost(string code) => PostOnly(code) || code == "B1" || code == "B3" || code == "B4" || code == "B5";
         static bool HasBase(string code) => code[0] == 'B' || code == "V5";
         static bool Angled(string code) => code == "V2" || code == "V3" || code == "V4" || code == "V6";
+        /// <summary>One angle on a side that the user chooses: always V4 and V6, V3 with its tick.</summary>
+        static bool OneSided(string code, ParamSet p) => code == "V4" || code == "V6" || code == "V3" && p.B("one");
         static bool Bolted(string code) => code == "V3" || code == "V5" || code == "V6";
         static readonly List<string> Thick = new[] { 6, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 80 }.Select(x => x.ToString()).ToList();
 
@@ -89,9 +108,9 @@ namespace Ook.Steel.ColumnBase
         static int Next(double d) => new[] { 12, 16, 20, 24, 27, 30, 36, 42, 48, 56, 64 }.First(x => x >= d || x == 64);
         static string Plate(double t) => Thick.First(x => int.Parse(x) >= t - 1e-6 || x == "80");
 
-        public static ParamSet Defaults(string code, BaseData b)
+        public static ParamSet Defaults(string code, BaseData b, bool one = false)
         {
-            var c = b.C; var p = new ParamSet(); bool rigid = Rigid(code), post = b.Post || PostOnly(code), welded = code != "V3" && code != "V6"; double h = c.D;
+            one &= code == "V3"; var c = b.C; var p = new ParamSet(); bool rigid = Rigid(code), post = b.Post || PostOnly(code), welded = code != "V3" && code != "V6"; double h = c.D;
             int d = PostOnly(code) ? h <= 100 ? 12 : 16 : post ? (h <= 100 ? 16 : 20) : rigid ? h <= 200 ? 24 : h <= 300 ? 30 : h <= 400 ? 36 : 42 : h < 200 ? 20 : h < 400 ? 24 : 30;
             if (rigid && post) d = 20;
             if (code == "B2") while (d > 20 && c.H / 2 - c.Tf - 8 - AnchorSizes.All[d].Plate / 2 < 3 * d) d = Next(d - 5) < d ? Next(d - 5) : 20;
@@ -164,7 +183,8 @@ namespace Ook.Steel.ColumnBase
                         if (c.S == Shape.Q) { s = AngleDims.Parse("L100x10"); p["angle"] = s.Name; p.Set("ea", Math.Max(40, edge)); p.Set("gt", 55); p.Set("la", C5(c.D - 5 + ge + conc + p.D("ea"))); p.Set("zb", 50); p.Set("pb", C5(3 * d0)); p.Set("nb", 1); }
                     }
                     // one angle alone: two anchors, so that the post cannot turn about a single one
-                    if (code == "V4" || code == "V6" && c.S != Shape.Q) { p.Set("na", 2); p.Set("la", Math.Max(p.D("la"), C5(p.D("ay") + 2 * edge))); }
+                    if (code == "V3") p.Set("one", one);
+                    if (code == "V4" || one || code == "V6" && c.S != Shape.Q) { p.Set("na", 2); p.Set("la", Math.Max(p.D("la"), C5(p.D("ay") + 2 * edge))); }
                 }
                 else
                 {
@@ -206,6 +226,7 @@ namespace Ook.Steel.ColumnBase
             FieldDef Pick(string g, string k, string label, List<string> o, string sym = "", params string[] needs) { var f = new FieldDef(g, k, label, FieldKind.Choice) { Options = o, Sym = sym, Needs = needs.Length > 0 ? needs : null }; L.Add(f); return f; }
             void Tick(string g, string k, string label, params string[] needs) => L.Add(new FieldDef(g, k, label, FieldKind.Bool) { Needs = needs.Length > 0 ? needs : null });
             void Info(string g, string k, string label, params string[] needs) => L.Add(new FieldDef(g, k, label, FieldKind.Info) { Needs = needs.Length > 0 ? needs : null });
+            ParamSet alone = null; string One(string k) => (alone = alone ?? Defaults(code, b, true)).S(k);   // V3 with one angle: usual values of its own
             void Count(string g, string k, string label) => L.Add(new FieldDef(g, k, label, FieldKind.Number, ""));
             Info("Members", "info_members", "Column");
             if (code == "V1") Pick("Base plate", "on", "Post stands on", new List<string> { "Embedded plate", "Steel below" });
@@ -224,7 +245,7 @@ namespace Ook.Steel.ColumnBase
                 Pick("Anchors", "anc", "Anchor size", sizes, "d"); Pick("Anchors", "akind", "Anchor type", (PostOnly(code) ? Enumerable.Reverse(Builder.Kinds) : Builder.Kinds.Take(3)).ToList());
                 if (code == "B4" || code == "B5") { if (c.Open) Count("Anchors", "nr", "Anchor rows across"); else Tick("Anchors", "n8", "8 anchors instead of 4"); }
                 if (code == "B7" && i) Count("Anchors", "nc", "Anchors in one chair");
-                if (Angled(code)) { Count("Anchors", "na", "Anchors in one angle"); F("Anchors", "ay", "Anchor spacing", "s2"); if (code != "V6" || !q) F("Anchors", "ga", "Anchor to the post", "a1"); else F("Anchors", "gt", "Anchor line from the post side", "a1"); if (code == "V6" && q) F("Anchors", "ea", "Anchor to the end of the angle", "e1"); }
+                if (Angled(code)) { Count("Anchors", "na", "Anchors in one angle"); if (code == "V3") L[L.Count - 1].Follow = p => p.B("one") ? One("na") : null; F("Anchors", "ay", "Anchor spacing", "s2"); if (code != "V6" || !q) F("Anchors", "ga", "Anchor to the post", "a1"); else F("Anchors", "gt", "Anchor line from the post side", "a1"); if (code == "V6" && q) F("Anchors", "ea", "Anchor to the end of the angle", "e1"); }
                 else
                 {
                     if (mx == 'A') F("Anchors", "ax", circle ? code == "B7" ? "Anchor spacing along" : "Circle of the anchors" : "Anchor spacing along", "s1"); else if (code == "B2") F("Anchors", "ax", "Anchor spacing along", "s1");
@@ -236,8 +257,9 @@ namespace Ook.Steel.ColumnBase
             if (Angled(code))
             {
                 var o = (code == "V6" && !q ? AngleFamily.Unequal.Where(x => x.A >= 135) : AngleFamily.Equal.Where(x => x.A >= 60 && x.A <= 150)).Select(x => x.Name).ToList();
-                Pick("Angles", "angle", "Angle size", o, "L"); F("Angles", "la", "Angle length", "l"); if (code != "V6") F("Angles", "gap", "Gap under the post", "g"); else F("Angles", "ge", "Gap between post and slab", "g");
-                if (code == "V4" || code == "V6") Pick("Angles", "face", code == "V4" ? "Side with the angle (model axes)" : "Side with the slab (model axes)", Faces(code, b));
+                if (code == "V3") { Tick("Angles", "one", "Angle on one side only"); L[L.Count - 1].Redraw = true; }
+                if (code != "V2") { var side = Pick("Angles", "face", code == "V6" ? "Side with the slab" : "Side with the angle", b.Plan().Names); side.Side = b.Plan(code != "V6"); side.Redraw = true; if (code == "V3") side.Needs = new[] { "one" }; }
+                Pick("Angles", "angle", "Angle size", o, "L"); F("Angles", "la", "Angle length", "l"); if (code == "V3") L[L.Count - 1].Follow = p => p.B("one") ? One("la") : null; if (code != "V6") F("Angles", "gap", "Gap under the post", "g"); else F("Angles", "ge", "Gap between post and slab", "g");
             }
             if (code == "V5") { Pick("Upright plates", "tu", "Upright plate thickness", Thick, "tu"); F("Upright plates", "wu", "Upright plate width", "b"); F("Upright plates", "hu", "Upright plate length", "hu"); F("Upright plates", "gap", "Gap under the post", "g"); }
             if (Bolted(code))
@@ -261,10 +283,9 @@ namespace Ook.Steel.ColumnBase
             if (code != "V1" && plate && code != "V5") { Tick("Anchor cage", "cage", "Anchor cage of angles"); Tick("Anchor cage", "cg2", "Two tiers", "cage"); Pick("Anchor cage", "cgl", "Cage angle", AngleFamily.Equal.Where(x => x.A >= 40 && x.A <= 120).Select(x => x.Name).ToList(), "", "cage"); }
             return L;
         }
-        static List<string> Faces(string code, BaseData b) => b.C.S == Shape.Q ? b.Sides.ToList() : new List<string> { b.Sides[0], b.Sides[2] };
 
         // ---------------- checks ----------------
-        public static Builder Of(string code, BaseData b, ParamSet p) => new Builder(code, b.C, p, b.YawOf(p.S("face")));
+        public static Builder Of(string code, BaseData b, ParamSet p) => new Builder(code, b.C, p, OneSided(code, p) ? b.YawOf(p.S("face")) : 0);
 
         public static List<Check> Evaluate(string code, BaseData b, ParamSet p)
         {
@@ -296,6 +317,12 @@ namespace Ook.Steel.ColumnBase
                 if (!x.Drilled && !p.B("key")) L.Add(new Check(Severity.Info, "Horizontal force: the holes are larger than the anchors, so friction under the plate or a shear key takes it, or the washers are welded to the plate on site (SCI P460)"));
             }
             if (code == "V1" && bp == null) L.Add(new Check(Severity.Info, "The post is welded to the steel below: its top has to be at the lower end of the post"));
+            if (OneSided(code, p))
+            {
+                b.Plan().Face(p.S("face"), out double off); if (off > 50) L.Add(new Check(Severity.Warning, "The post has no flange on the chosen side: the angle stands on the nearest one"));
+                if (l.Anchors.Count == 1) L.Add(new Check(Severity.Warning, "One angle with one anchor: the post can turn about it, two anchors are needed"));
+                if (code == "V3" && q) { var bs = AnchorSizes.All[x.BoltDia]; L.Add(new Check(Severity.Info, $"The bolts pass through the tube and stand out by about {U.F(Math.Ceiling(bs.H + bs.M + 5))} mm on the opposite side: where panels lie against it, use V4")); }
+            }
             // ---- anchors ----
             if (l.Anchors.Count > 0)
             {
@@ -442,7 +469,7 @@ namespace Ook.Steel.ColumnBase
                 var an = l.Angles[0]; double e = l.Bolts.Where(k => k.Host == an.Id || q).Min(k => { double v = (k.P - an.Heel).Dot(an.Axis); return Math.Min(v, an.Len - v); }); Detailing.EdgeMin(L, "Bolt to the end of the angle", Math.Round(e, 2), d);
                 if (c.S == Shape.I) { Detailing.EdgeMin(L, "Bolt to the edge of the flange", (c.B - pitch) / 2, d, Detailing.Rolled); Detailing.ClearOfRoot(L, "Post web", (pitch - c.Tw) / 2 - c.R, d, nut); }
                 if (c.S == Shape.U) { Detailing.EdgeMin(L, "Bolt to the edge of the flange", c.B - c.Tw - p.D("gb"), d, Detailing.Rolled); Detailing.ClearOfRoot(L, "Post web", p.D("gb") - c.R, d, nut); if (c.Tf - c.TfTip > 1) L.Add(new Check(Severity.Warning, "Tapered channel flange: put square taper washers (DIN 434) under the nuts inside the channel; they are not modelled")); }
-                if (q) L.Add(Check.Rule((nb > 1 ? pitch : 0) / 2 + 1.2 * d0 <= (code == "V3" ? c.B : Math.Abs(x.Yaw % 180) < 1 ? c.H : c.B) / 2 - c.Wall, Severity.Error, $"Bolts inside the tube wall: {U.F((nb > 1 ? pitch : 0) / 2 + 1.2 * d0)} ≤ {U.F((code == "V3" ? c.B : Math.Abs(x.Yaw % 180) < 1 ? c.H : c.B) / 2 - c.Wall)}"));
+                if (q) L.Add(Check.Rule((nb > 1 ? pitch : 0) / 2 + 1.2 * d0 <= (code == "V3" == Math.Abs(x.Yaw % 180) < 1 ? c.B : c.H) / 2 - c.Wall, Severity.Error, $"Bolts inside the tube wall: {U.F((nb > 1 ? pitch : 0) / 2 + 1.2 * d0)} ≤ {U.F((code == "V3" == Math.Abs(x.Yaw % 180) < 1 ? c.B : c.H) / 2 - c.Wall)}"));
                 // anchor nut and bolt nut in one angle: the spanner
                 double anchorFree = code == "V6" && q ? p.D("gt") - s.T - set.K() : p.D("ga") - s.T - set.K(); L.Add(Check.Rule(anchorFree >= 0, Severity.Warning, $"Bolt nut and anchor nut clear of each other {U.F(Math.Round(anchorFree, 1))} ≥ 0"));
             }

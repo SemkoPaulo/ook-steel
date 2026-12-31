@@ -20,9 +20,11 @@ namespace Ook.Steel.ColumnBase
             return new BaseData { C = c };
         }
 
-        public static IList<(string name, Sketch sketch)> Of(string code, BaseData b)
+        public static IList<(string name, Sketch sketch)> Of(string code, BaseData b, ParamSet now = null)
         {
-            b = b ?? Typical(code); var p = BaseRules.Defaults(code, b); var x = BaseRules.Of(code, b, p); var l = x.Make(); var fields = BaseRules.Fields(code, b);
+            // now: the choices in the window (one angle or two, its side); the sizes stay the usual ones
+            b = b ?? Typical(code); bool one = code == "V3" && now?.B("one") == true; string face = now?.S("face"); if (code == "V4" || code == "V6" || one) { if (string.IsNullOrEmpty(face)) face = b.Side0 ?? b.Sides[0]; face = b.Plan().Nearest(face); b = b.Facing(face); } else face = null;
+            var p = BaseRules.Defaults(code, b, one); if (face != null) p["face"] = face; var x = BaseRules.Of(code, b, p); var l = x.Make(); var fields = BaseRules.Fields(code, b);
             var syms = fields.Where(f => f.Sym != "" && f.Applies(fields, p)).GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.First().Sym);
             return new List<(string, Sketch)> { ("Top", new Draw { Code = code, B = b, P = p, X = x, L = l, Syms = syms }.Plan()), ("Side", new Draw { Code = code, B = b, P = p, X = x, L = l, Syms = syms }.Side()) };
         }
@@ -86,7 +88,7 @@ namespace Ook.Steel.ColumnBase
                     else
                     {
                         H(Px(Math.Min(f0(a).X, f1(a).X)), Px(Math.Max(f0(a).X, f1(a).X)), low + 20, "la", low); V(right + 16, Py(Math.Sign(an.P.Y) * Hy), Py(an.P.Y), "gt", right);
-                        double e = Math.Abs(f0(a).X - an.P.X) < Math.Abs(f1(a).X - an.P.X) ? f0(a).X : f1(a).X; H(Px(e), Px(an.P.X), top - 12, "ea", top);
+                        an = L.Anchors.OrderBy(o => o.P.X).Last(); double e = Math.Abs(f0(a).X - an.P.X) < Math.Abs(f1(a).X - an.P.X) ? f0(a).X : f1(a).X; H(Px(e), Px(an.P.X), top - 12, "ea", top);
                     }
                 }
                 P3 f0(PAngle q) => End(q, 0, 0, 0); P3 f1(PAngle q) => End(q, q.Len, 0, 0);

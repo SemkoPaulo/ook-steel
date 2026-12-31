@@ -55,6 +55,7 @@ namespace Ook.Steel.Core
             var p = new ParamSet(defaults); var free = new HashSet<string>(auto);
             foreach (var f in _fields.Where(f => f.Kind != FieldKind.Info && f.Inner == null))
                 if (!auto.Contains(f.Key) && values.ContainsKey(f.Key)) p[f.Key] = values[f.Key];
+            foreach (var f in _fields.Where(f => f.Follow != null && auto.Contains(f.Key))) if (f.Follow(p) is string v) p[f.Key] = v;
             var locked = new HashSet<string>();
             // sizes that follow from typed bolts: the plate stays centred
             foreach (var f in _fields.Where(f => f.Inner != null && f.Centre != null && auto.Contains(f.Centre)))

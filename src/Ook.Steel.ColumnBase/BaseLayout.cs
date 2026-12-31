@@ -18,6 +18,7 @@ namespace Ook.Steel.ColumnBase
         public bool Pair;
         public bool Open => S == Shape.I || S == Shape.U;
         public double D => Math.Max(H, B);
+        public Sec Copy() => (Sec)MemberwiseClone();
         /// <summary>Thinnest wall that is welded.</summary>
         public double Thin => S == Shape.I || S == Shape.U ? Math.Min(TfTip, Tw) : Wall;
         /// <summary>Flange thickness at the distance s from the web face (tapered flanges).</summary>
@@ -362,17 +363,22 @@ namespace Ook.Steel.ColumnBase
         }
         void Cleats(bool bolted)
         {
-            L.Bottom = D("gap"); foreach (var (id, yaw) in new[] { ("A1", 0.0), ("A2", 180.0) }) Cleat(id, yaw, !bolted);
+            bool one = bolted && P.B("one"); L.Bottom = D("gap"); foreach (var (id, yaw) in one ? new[] { ("A1", Yaw) } : new[] { ("A1", 0.0), ("A2", 180.0) }) Cleat(id, yaw, !bolted);
             if (!bolted) return;
             var s = Size(P.S("angle")); int d = BoltDia; double z = D("zb");
             var ys = P.I("nb") > 1 ? new[] { -D("pb") / 2, D("pb") / 2 } : new[] { 0.0 };
+            if (C.S == Shape.Q && one)
+            {
+                double a = Yaw * Math.PI / 180, r = Face(Yaw).r; P3 u = new P3(Math.Cos(a), Math.Sin(a), 0), v = new P3(-Math.Sin(a), Math.Cos(a), 0);
+                foreach (var y in ys) L.Bolts.Add(new PBolt { Host = "A1", P = u * (r + s.T) + v * y + Z * z, N = u, Ref = Z, D = d, Grip = 2 * r + s.T }); return;
+            }
             if (C.S == Shape.Q) { foreach (var y in ys) L.Bolts.Add(new PBolt { Host = "A1", P = new P3(Hx + s.T, y, z), N = X, Ref = Z, D = d, Grip = C.H + 2 * s.T }); return; }
-            foreach (var (id, i) in new[] { ("A1", 1.0), ("A2", -1.0) })
+            foreach (var (id, i) in one ? new[] { ("A1", Math.Abs(Yaw) < 1 ? 1.0 : -1.0) } : new[] { ("A1", 1.0), ("A2", -1.0) })
                 foreach (var y in C.S == Shape.U ? new[] { C.Web1 + D("gb") } : ys.Length > 1 ? ys : new[] { C.Web1 + D("gb") })
                     L.Bolts.Add(new PBolt { Host = id, P = new P3(i * (Hx + s.T), y, z), N = X * i, Ref = Z, D = d, Grip = s.T + FlangeT() });
         }
         public int BoltDia => int.TryParse(P.S("bolt", "M12").TrimStart('M'), out var d) ? d : 12;
-        /// <summary>V4, V6: the side of the post with the angle, or the slab: 0 = +x, 90 = +y… (degrees).</summary>
+        /// <summary>V4, V6, V3 with one angle: the side of the post with the angle, or the slab: 0 = +x, 90 = +y… (degrees).</summary>
         public readonly double Yaw;
         /// <summary>Flange under a bolt; tapered: at the thickest point of the nut, where it bears.</summary>
         double FlangeT() => C.TfAt(Math.Max(0, (C.S == Shape.U ? D("gb") : D("pb") / 2 - C.Web1) - (C.Tf - C.TfTip > 0.05 ? AnchorSizes.All[BoltDia].D2 / 2 : 0)));

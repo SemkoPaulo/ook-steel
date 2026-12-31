@@ -379,7 +379,10 @@ namespace Ook.Steel.Core.UI
 
         public ParamWindow(IConnectionType type, List<FieldDef> fields, ParamSet initial, Func<ParamSet, List<Check>> evaluate, bool edit, TemplateHost host = null, int places = 0, string templateNote = null, int same = 0, bool replacing = false, object ctx = null, bool back = false)
         {
-            _fields = fields; _evaluate = evaluate; _host = host; Values = new ParamSet(initial); _mass = places > 0; _edit = edit; _tplEdit = templateNote != null;
+            _fields = fields; _evaluate = evaluate; _host = host; Values = new ParamSet(initial); _mass = places > 0; _keepSide = !edit && places == 0 && templateNote == null;
+            // the side chosen last for a new connection of this kind (posts along a facade); a template or a node type has its own
+            if (_keepSide && SidePlan.Last != null && host?.Start == null && string.IsNullOrEmpty(Values.S(Templates.Key))) foreach (var f in fields.Where(f => f.Side?.Keep == true && f.Side.Nears(SidePlan.Last))) Values[f.Key] = f.Side.Nearest(SidePlan.Last);
+            _edit = edit; _tplEdit = templateNote != null;
             _size = new AutoSize(fields, evaluate) { Usual = () => _host.Defaults() }; _rigid = Registry.IsRigid(type);
             _limiting.Tick += (s, e) => { _limiting.Stop(); ShowLimits(); };
             Closed += (s, e) => _limiting.Stop();
@@ -410,11 +413,11 @@ namespace Ook.Steel.Core.UI
                 buttons.Children.Add(rep);
             }
             _ok = new Button { Content = host?.OkText ?? (tplEdit ? Lang.T("Save and rebuild") : Lang.T(replacing ? "Replace connection" : edit ? "Rebuild" : "Create") + (places > 0 ? " (" + places + ")" : "")), Padding = new Thickness(18, 4, 18, 4), IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
-            _ok.Click += (s, e) => { if (_held) { _held = false; return; } Take(); if (Limit(null) || !_ok.IsEnabled) return; Read(); Values.Remove(Check.ForceKey); Result = ParamResult.Ok; DialogResult = true; };
+            _ok.Click += (s, e) => { if (_held) { _held = false; return; } Take(); if (Limit(null) || !_ok.IsEnabled) return; Read(); Values.Remove(Check.ForceKey); KeepSide(); Result = ParamResult.Ok; DialogResult = true; };
             // only a norm is not met: the user decides (Pavel 2026-12-23); the connection keeps its red status
             _anyway = new Button { Content = Lang.T("Build anyway"), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 0), Visibility = Visibility.Collapsed,
                 ToolTip = Lang.T("Only norm requirements are not met. The connection is built and keeps the red status.") };
-            _anyway.Click += (s, e) => { if (_held) { _held = false; return; } Take(); if (Limit(null) || _anyway.Visibility != Visibility.Visible) return; Read(); Values.Set(Check.ForceKey, true); Result = ParamResult.Ok; DialogResult = true; };
+            _anyway.Click += (s, e) => { if (_held) { _held = false; return; } Take(); if (Limit(null) || _anyway.Visibility != Visibility.Visible) return; Read(); Values.Set(Check.ForceKey, true); KeepSide(); Result = ParamResult.Ok; DialogResult = true; };
             var cancel = new Button { Content = Lang.T("Cancel"), Padding = new Thickness(12, 4, 12, 4), IsCancel = true };
             buttons.Children.Add(_anyway); buttons.Children.Add(_ok); buttons.Children.Add(cancel);
             root.Children.Add(buttons);
@@ -477,6 +480,7 @@ namespace Ook.Steel.Core.UI
             double sw = Math.Max(300, Math.Min(640, Width - 490));
             var left = new DockPanel { Margin = new Thickness(0, 0, 12, 0), Width = sw, HorizontalAlignment = HorizontalAlignment.Left };
             _views = (ctx != null && type is IMemberViews mv ? mv.DimViewsFor(ctx) : (type as IDimViews)?.DimViews) ?? new List<(string, Sketch)>();
+            if (ctx != null && type is ISwitchViews sv && _fields.Any(f => f.Redraw)) _drawAnew = p => sv.DimViewsFor(ctx, p);
             if (_views.Count > 0)
             {
                 var tabs = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4), MaxWidth = sw };
@@ -546,7 +550,7 @@ namespace Ook.Steel.Core.UI
                 switch (f.Kind)
                 {
                     case FieldKind.Choice:
-                        var cb = new ComboBox { ItemsSource = f.Options.Select(Lang.T).ToList(), SelectedIndex = f.Pick(val), Margin = new Thickness(0, 2, 0, 2) };
+                        var cb = new ComboBox { ItemsSource = f.Options.Select(o => f.Side != null ? o : Lang.T(o)).ToList(), SelectedIndex = f.Pick(val), Margin = new Thickness(0, 2, 0, 2) };
                         cb.SelectionChanged += (s, e) => UserChanged(key); input = cb; break;
                     case FieldKind.Bool:
                         var ch = new CheckBox { IsChecked = Values.B(f.Key), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 4, 0, 4) };
@@ -561,7 +565,11 @@ namespace Ook.Steel.Core.UI
                         tb.PreviewKeyDown += (s, e) => { if (e.Key != System.Windows.Input.Key.Enter || !_pending) return; e.Handled = true; Take(); if (f.Inner != null) Limit(key); tb.SelectAll(); };
                         break;
                 }
-                _inputs[f.Key] = input;
+                _inputs[f.Key] = input; FrameworkElement plan = null;
+                if (f.Side != null && input is ComboBox sides)
+                {
+                    plan = PlanOf(f, sides); Grid.SetColumnSpan(plan, 4); AddRow(plan, null, null);
+                }
                 input.GotKeyboardFocus += (s, e) => SetActive(key);
                 if (f.Kind == FieldKind.Info) { AddRow(lbl, input, null); _cells[f.Key] = last; Grid.SetColumnSpan(input, 2); continue; }
                 CheckBox auto = null;
@@ -580,11 +588,34 @@ namespace Ook.Steel.Core.UI
                     var st = new StackPanel(); st.Children.Add(input); st.Children.Add(rng); cell = st;
                 }
                 AddRow(lbl, cell, new TextBlock { Text = Lang.T(f.Unit), VerticalAlignment = VerticalAlignment.Center, Foreground = Brushes.DimGray, Margin = new Thickness(4, 0, 0, 0) }, auto);
-                _cells[f.Key] = last;
+                _cells[f.Key] = last; if (plan != null) last.Add(plan);
             }
             root.Children.Add(new ScrollViewer { Content = grid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
             Content = root;
             Loaded += (s, e) => { Refresh(); _limiting.Start(); };
+        }
+
+        /// <summary>Draws the dimension sketches for the present choices; null: they do not depend on any.</summary>
+        Func<ParamSet, IList<(string name, Sketch sketch)>> _drawAnew; string _drawn; readonly bool _keepSide;
+        /// <summary>Remembers a side that the user chose for the next new connection; one that the plugin found is found again by itself.</summary>
+        void KeepSide() { if (_keepSide) foreach (var f in _fields.Where(f => f.Side?.Keep == true && _sided && f.Applies(_fields, Values))) SidePlan.Last = Values.S(f.Key); }
+        bool _sided;
+        /// <summary>New sketches when a choice they depend on has changed. Values holds the present input.</summary>
+        void SwitchViews()
+        {
+            if (_drawAnew == null) return; string now = string.Join("|", _fields.Where(f => f.Redraw).Select(f => Values.S(f.Key))); if (now == _drawn) return; _drawn = now;
+            try { var v = _drawAnew(new ParamSet(Values)); if (v != null && v.Count == _views.Count) _views = v; } catch (Exception ex) { Log.Write("Dimension sketches: " + ex); }
+        }
+        /// <summary>The member in plan with its faces; a click chooses one in the list below, which stays the only input.</summary>
+        static FrameworkElement PlanOf(FieldDef f, ComboBox list)
+        {
+            const double w = 260; var box = new Border { Width = w, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 2, 0, 2), Background = Brushes.White, BorderBrush = Brushes.Gainsboro, BorderThickness = new Thickness(1),
+                ToolTip = Lang.T("The member in plan as it stands in the model, sides as on the ViewCube. Click a side to choose it.") + (f.Side.On.All(x => x) || f.Side.Why == "" ? "" : "\n" + Lang.T(f.Side.Why)) };
+            void Draw() => box.Child = f.Side.Picture(list.SelectedIndex >= 0 && list.SelectedIndex < f.Options.Count ? f.Options[list.SelectedIndex] : "").ToElement(w - 2);
+            int Under(System.Windows.Input.MouseEventArgs e) { var q = e.GetPosition(box); double k = Sketch.W / w; return f.Side.At(q.X * k, q.Y * k); }
+            box.MouseMove += (s, e) => box.Cursor = Under(e) >= 0 ? System.Windows.Input.Cursors.Hand : null;
+            box.MouseLeftButtonUp += (s, e) => { int i = Under(e); if (i >= 0 && list.IsEnabled) list.SelectedIndex = f.Options.IndexOf(f.Side.Name(i)); };
+            list.SelectionChanged += (s, e) => Draw(); Draw(); return box;
         }
 
         /// <summary>The cells of every field and the group headings, for hiding.</summary>
@@ -755,7 +786,7 @@ namespace Ook.Steel.Core.UI
         void UserChanged(string key, bool typing = false)
         {
             if (_loading) return;
-            SetAuto(key, false); _guess.Remove(key); _last = key;
+            SetAuto(key, false); _guess.Remove(key); _last = key; if (_fields.First(f => f.Key == key).Side != null) _sided = true;
             // a plate size with a single size behind it (P7: length and edge beyond the beam) is one size in two fields: the last one typed counts, the other follows
             foreach (var f in _fields.Where(x => x.Inner?.Length == 1)) if (f.Key == key) SetAuto(f.Inner[0], true); else if (f.Inner[0] == key) SetAuto(f.Key, true);
             _typed = typing ? key : null; _fixNote.Visibility = Visibility.Collapsed;
@@ -1096,7 +1127,7 @@ namespace Ook.Steel.Core.UI
                     _sum.Inlines.Add(new System.Windows.Documents.Run((all ? "" : "    ") + Plain.Mark(m) + " " + Lang.T(Plain.Word(m)) + ": " + l.Count) { Foreground = Look.For(l.Max(c => c.Level)) }); all = false;
                 }
                 if (all) _sum.Inlines.Add(new System.Windows.Documents.Run(Look.Mark(Severity.Ok) + " " + Lang.T("All checks passed") + ": " + checks.Count(c => c.Level == Severity.Ok)) { Foreground = Look.For(Severity.Ok) });
-                DrawSketch(); // bolt rows follow the typed numbers
+                SwitchViews(); DrawSketch(); // bolt rows follow the typed numbers
                 if (_tplNote != null)
                 {
                     var t = CurrentTemplate;
