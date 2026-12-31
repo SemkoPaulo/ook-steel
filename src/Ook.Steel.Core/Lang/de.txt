@@ -2484,7 +2484,6 @@ Tongue plate thickness => Dicke der Lasche
 Bolt to plate edge (across) => Schraube bis Blechrand (quer)
 Bolt to plate edge (along) => Schraube bis Blechrand (längs)
 Angle and bolts instead of welds => Winkel und Schrauben statt Nähten
-Side with the angle => Seite mit dem Winkel
 Gap from the main member => Spalt vom Hauptbauteil
 Bolts from the heel => Schrauben ab Winkelrücken
 Bolts instead of welds => Schrauben statt Nähten

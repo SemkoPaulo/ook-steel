@@ -2484,7 +2484,6 @@ Tongue plate thickness => Épaisseur de la languette
 Bolt to plate edge (across) => Du boulon au bord de la plaque (en travers)
 Bolt to plate edge (along) => Du boulon au bord de la plaque (en long)
 Angle and bolts instead of welds => Cornière et boulons au lieu de soudures
-Side with the angle => Côté de la cornière
 Gap from the main member => Jeu depuis l'élément principal
 Bolts from the heel => Boulons depuis le talon
 Bolts instead of welds => Boulons au lieu de soudures

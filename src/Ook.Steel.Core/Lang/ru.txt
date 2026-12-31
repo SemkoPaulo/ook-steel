@@ -2496,7 +2496,6 @@ Tongue plate thickness => Толщина язычка
 Bolt to plate edge (across) => От болта до края пластины (поперёк)
 Bolt to plate edge (along) => От болта до края пластины (вдоль)
 Angle and bolts instead of welds => Уголок и болты вместо швов
-Side with the angle => Сторона с уголком
 Gap from the main member => Зазор от главного элемента
 Bolts from the heel => Болты от обушка
 Bolts instead of welds => Болты вместо швов

@@ -794,3 +794,12 @@ NOT run: v128 in Revit 2022 with a model (only BreakLineFix), 2023–2026; panel
 - Slope up to 30° and 45° in plan for G1, G4 and G8; all other types level and square.
 - Ends of the members: `MemberEnds`, at most 250 mm longer, along the axis only; every end keeps its old state, a main end needed by two joints is handed over when one of them goes.
 - Revit test: `BeamBeamTest [codes=] [min=] [samples]` draws its own members far from the model and rolls back; `BeamBeamTest fields` tries the rules of the dimensions window (UiFields alone finds few pairs of beams). Then a look at the samples.
+### Purlins on a beam (Pavel 2026-12-31 09:11 "do it, the rib off by default"), not run in Revit yet
+- New types L4 (angle, web bolted: channels and tubes, the usual one), L5 (upright plate with a rib: deep channels, steep roofs), L6 (plate under the purlin, or two plates at its sides when it lies right on the beam: tubes, I sections). L1, L2 and Q4 now take purlins too; Q4 also welds a tube to an I beam. Third tab "Purlins" in the subtype window. Files `PurlinLayout`, `PurlinRules`, `PurlinCards`.
+- Two purlins that meet over the beam are found by themselves and give the joint variant of L4 to L6 (L2 for I sections); not a separate type.
+- Slope of the main beam up to 30°, the purlin square to it and turned with it (Cross-Section Rotation in Revit). A purlin that stands plumb on a sloped rafter is refused with that hint (`PurlinRules.Flat`, all lying types except Q7): the plugin never turns members.
+- Ribs in the main beam: off by default in L4 to L6, and in L1/L2 for a light upper beam (`PurlinRules.Light`: on a slope, or not higher than 240 mm and 0.67 of the main beam); on for heavier beams. When off, a note asks to check the web for crushing and buckling (EN 1993-1-5, 6).
+- L6: a gap of 5 to 40 mm is the thickness of the plate; no gap means side plates. L4 and L5 allow a gap up to 20 mm (the bolts carry the load, note).
+- A purlin that ends on the beam is lengthened to the edge of its flange (`RunOut`, at most 250 mm).
+- Left out: tie rods, thin cold formed Z and C sections.
+- `tools/JointCheck purlins x.html` draws the cards; `BeamBeamTest codes=L4,L5,L6,L1,L2,Q4` checks them in Revit, on a slope too.

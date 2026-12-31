@@ -2484,7 +2484,6 @@ Tongue plate thickness => Grubość języka
 Bolt to plate edge (across) => Od śruby do krawędzi blachy (poprzecznie)
 Bolt to plate edge (along) => Od śruby do krawędzi blachy (wzdłuż)
 Angle and bolts instead of welds => Kątownik i śruby zamiast spoin
-Side with the angle => Strona z kątownikiem
 Gap from the main member => Szczelina od elementu głównego
 Bolts from the heel => Śruby od naroża
 Bolts instead of welds => Śruby zamiast spoin
