@@ -199,6 +199,7 @@ namespace Ook.Steel.Core.UI
                 Shot(W(), folder, code + "-" + side, w =>
                 {
                     IEnumerable<DependencyObject> Below(DependencyObject o) { for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) { var c = VisualTreeHelper.GetChild(o, i); yield return c; foreach (var x in Below(c)) yield return x; } }
+                    foreach (var k in f.Needs ?? new string[0]) ((ParamWindow)w).Put(k, "1"); w.UpdateLayout();   // V3: one angle only, then its plan shows
                     var hit = Below(w).OfType<FrameworkElement>().Where(x => x.Tag is Action<double, double> && x.ActualWidth > 0).Select(x => (Action<double, double>)x.Tag).FirstOrDefault(); if (hit == null) { bad(code + ": the plan is not drawn"); return; }
                     int face = Enumerable.Range(0, 4).First(i => f.Side.Name(i) == side); var spots = (from x in Enumerable.Range(0, 100) from y in Enumerable.Range(0, 100) select (x: x * Sketch.W / 100, y: y * Sketch.H / 100)).Where(q => f.Side.At(q.x, q.y) == face).ToList();
                     if (spots.Count == 0) { bad($"{code}: no place to click for {side}"); return; } var at = spots[spots.Count / 2]; hit(at.x, at.y); string got = ((ParamWindow)w).Now()[f.Key];
