@@ -73,6 +73,10 @@ namespace Ook.Steel.BeamBeam
             yield return ("channel at the side of a post", "Q7", 's', new[] { B('Q', 100, 0, 0, -1500, 0, 0, 1500, 0, true), B('U', 120, -1500, 0, 0, 1500, 0, 0) });
         }
 
+        /// <summary>The place that shows a type best as a sample; the others take the first one.</summary>
+        static readonly Dictionary<string, string> Best = new Dictionary<string, string> { ["Q1"] = "tubes 100", ["Q2"] = "tubes 100", ["Q3"] = "tubes 100", ["Q6"] = "tubes 100", ["Q4"] = "tubes over 100", ["Q5"] = "frame corner", ["N1"] = "tube post on an I beam",
+            ["L4"] = "channel purlin on a slope", ["L5"] = "channel purlin on a slope", ["L6"] = "tube purlin on a slope, gap" };
+
         public static void Run(UIApplication ui, string arg)
         {
             var doc = ui.ActiveUIDocument.Document; if (doc.Title.IndexOf("test", StringComparison.OrdinalIgnoreCase) < 0) { Log.Write("BAD BeamBeamTest runs only in a model with \"test\" in its name; open now: " + doc.Title); return; } Log.Write("BEAMTEST in " + doc.Title); string Opt(string k) => arg.Split(' ').Where(x => x.StartsWith(k + "=", StringComparison.Ordinal)).Select(x => x.Substring(k.Length + 1)).FirstOrDefault();
@@ -85,16 +89,16 @@ namespace Ook.Steel.BeamBeam
             using (var all = new TransactionGroup(doc, "Ook beam to beam test"))
                 try
                 {
-                    all.Start(); var level = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().OrderBy(l => Math.Abs(l.Elevation)).First(); var found = new Dictionary<string, FamilySymbol>();
+                    all.Start(); if (keep) Say("old samples removed: " + Samples.Clear(doc, c => JointRules.Codes.Contains(c) && codes?.Contains(c) != false)); if (keep && codes == null && Samples.InTheWay(doc, 57000, 87000, 105000, 105000) is var way && way > 0) throw new OokException(way + " members stand where the samples go."); var level = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().OrderBy(l => Math.Abs(l.Elevation)).First(); var found = new Dictionary<string, FamilySymbol>();
                     foreach (var (h, file) in posts) using (var t = new Transaction(doc, "test post")) { SelfTest.Quiet(t); t.Start(); if (doc.LoadFamily(file, out var fam)) found["Q " + h + true] = (FamilySymbol)doc.GetElement(fam.GetFamilySymbolIds().First()); t.Commit(); }
                     foreach (var (place, list, how, ms) in Places())
-                        foreach (var code in list.Split(',').Where(c => codes?.Contains(c) != false && !(keep && done.Contains(c))))
+                        foreach (var code in list.Split(',').Where(c => codes?.Contains(c) != false && !(keep && (done.Contains(c) || Best.TryGetValue(c, out var b) && b != place))))
                         {
                             if (time.Elapsed.TotalMinutes > limit || File.Exists(stop)) { Say("NOT DONE: " + code + ", " + place); continue; }
-                            string name = code + ", " + place; var tg = keep ? null : new TransactionGroup(doc, "one joint"); var made = new List<Element>(); n++; bool built = false;
+                            int spot = keep ? Array.IndexOf(JointRules.Codes, code) : n + 1; string name = code + ", " + place; var tg = keep ? null : new TransactionGroup(doc, "one joint"); var made = new List<Element>(); n++; bool built = false;
                             try
                             {
-                                tg?.Start(); var at = new XYZ(U.Ft((keep ? 60000 : 300000) + 6000 * (n % 8)), U.Ft((keep ? 90000 : 300000) + 6000 * (n / 8)), level.Elevation + U.Ft(4000));
+                                tg?.Start(); var at = new XYZ(U.Ft((keep ? 60000 : 300000) + 6000 * (spot % 8)), U.Ft((keep ? 90000 : 300000) + 6000 * (spot / 8)), level.Elevation + U.Ft(4000));
                                 using (var t = new Transaction(doc, "test members")) { SelfTest.Quiet(t); t.Start(); foreach (var m in ms) Find(doc, level, at, m, found); /* trying out the sections rolls back: a member already drawn would lose its solid */ made = ms.Select(m => (Element)Draw(doc, level, at, m, found)).ToList(); doc.Regenerate(); Set(doc, made, how); if (t.Commit() != TransactionStatus.Committed) throw new OokException("Test members not placed."); }
                                 if (arg.Contains("fields")) { if (done.Add(code)) Ook.Steel.Core.UI.UiShots.Fields(ui, code, new[] { JointPairs.Order(made[0], made[1]) }); continue; }
                                 One(code, made, name + " (" + string.Join(" + ", made.Select(e => ((FamilyInstance)e).Symbol.Name)) + ")"); built = true; done.Add(code);
@@ -118,7 +122,7 @@ namespace Ook.Steel.BeamBeam
                 var type = (JointNode)Registry.Types[JointNode.Prefix + code]; var m = JointPairs.Order(made[0], made[1]).ToList(); var errs = new List<string>();
                 var before = made.Select(Print).ToList(); var c = (JointCtx)type.Analyze(doc, m); if (made.Count == 3 && !c.Two && code != "L1") errs.Add("the opposite beam was not found");
                 var p = AutoSize.Defaults(type, doc, c); var weak = type.Evaluate(c, p).Where(k => k.Level >= Severity.Warning).Select(k => k.Text).ToList(); if (Check.Blocking(type.Evaluate(c, p), p) is Check no) errs.Add("automatic sizes blocked: " + no.Text); Flow.Warnings.Clear();
-                var rec = Flow.Run(doc, type, m, p, null, type.Title); errs.AddRange(Parts(rec, "build")); Straight("build"); string notes = string.Join(" ¦ ", Flow.Warnings.Distinct()), first = string.Join(";", made.Select(Print));
+                var rec = Flow.Run(doc, type, m, p, null, type.Title); errs.AddRange(Parts(rec, "build")); Straight("build"); if (keep) Samples.Show(doc, code, type.Title, rec, made); string notes = string.Join(" ¦ ", Flow.Warnings.Distinct()), first = string.Join(";", made.Select(Print));
                 if (!keep)
                 {
                     var again = rec.Members.Select(doc.GetElement).ToList(); var c2 = (JointCtx)type.Analyze(doc, again); if (c2.Two != c.Two || (c2.J.O - c.J.O).Dot(c2.J.O - c.J.O) > 0.01 || Math.Abs(c2.J.S.T0 - c.J.S.T0) > 0.1 || Math.Abs(c2.J.M.T0 - c.J.M.T0) > 0.1) errs.Add($"after the build the members are read in another way: {U.F(c2.J.S.T0)} / {U.F(c.J.S.T0)}, {U.F(c2.J.M.T0)} / {U.F(c.J.M.T0)}");
