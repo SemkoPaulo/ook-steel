@@ -832,3 +832,5 @@ NOT run: v128 in Revit 2022 with a model (only BreakLineFix), 2023–2026; panel
 - e1 is the clear distance from the anchor to the nearest edge: a round plate is therefore larger than an octagon with the same e1.
 - A joint of an older build has no word about the shape of its cap plate: built again without the window it stays an octagon.
 - Lower plates of 8 anchors: their distance is now measured exactly (squares turned toward the axis); before, small tubes with 8 anchors got plates that touched without an error.
+- Anchor to the plate edge (Pavel 2027-01-01 11:34: "1.5 times more, they almost hang over the edge"): the usual e1, e2 is 1.5 of the former value in every base with a plate (B1 to B6, V5; M36: 100 instead of 65). B7 keeps its own, there the washers stand on the chairs. Ribs of B5 get thicker with their width.
+- Dimension sketch of anchors on a circle: the circle is drawn, s1 is its diameter at the right, e1 goes from the plate edge to the circle (disc) or to an anchor (straight edge).

@@ -117,6 +117,7 @@ namespace Ook.Steel.ColumnBase
             var a = AnchorSizes.All[d]; bool cast = !PostOnly(code); double w = cast ? a.Plate / 2 : a.D2 / 2;
             p["anc"] = "M" + d; p["akind"] = Builder.Kinds[cast ? 0 : 3]; var kind = cast ? AnchorKind.Plate : AnchorKind.Wedge;
             double hole = AnchorSizes.Hole(d, !cast), edge = Math.Max(C5(1.5 * hole), C5(w + 3)), hef = cast ? Math.Max(300, 15 * d) : AnchorRules.Depth(kind, d); p.Set("lock", rigid);
+            if (HasBase(code) && code != "B7") edge = C5(1.5 * edge);   // Pavel 2027-01-01: the washers stood almost at the edge of the plate; B7 has them on its chairs
             double tp = code == "V1" || code == "V5" ? h <= 100 ? 12 : 15 : post ? (rigid ? 25 : 15) : code == "B4" ? h <= 200 ? 40 : h <= 300 ? 50 : 60 : rigid ? h <= 300 ? 25 : 30 : h < 300 ? 20 : 25;
             p["tp"] = U.F(tp); double tr = Math.Max(c.Tw, h <= 150 ? 10 : h <= 300 ? 12 : 15); p["tr"] = Plate(tr); tr = p.D("tr");
             int kf = (int)Detailing.DefaultLeg(HasBase(code) || code == "V1" ? tp : 10, c.Thin), kr = (int)Detailing.DefaultLeg(tr, tp);
@@ -151,6 +152,8 @@ namespace Ook.Steel.ColumnBase
                         if (c.S == Shape.Q) { p.Set("ay", C5(B + 2 * near)); p.Set("ap", row); if (code == "B5" && p.B("n8")) p.Set("ax", Math.Max(H + 2 * near, C5(row + 2 * a.End + 10))); if (code == "B4" && p.B("n8") && p.D("ax") / 2 < six) p.Set("n8", false); }
                         else p.Set("ay", Math.Max((p.I("nr") - 1) * Math.Max(row, p.I("nr") == 2 ? apart : 0), C5(0.6 * B)));
                     }
+                    // the ribs reach to the plate edge: thick enough for their width (14·t)
+                    if (code == "B5") { double wide = (c.S == Shape.O ? Size(code, b, p, true) : Math.Max(Size(code, b, p, true), H + 2 * (near + edge))) / 2 - H / 2 - 10; if (wide > 14 * tr) p["tr"] = Plate(wide / 14); }
                     p.Set("hr", Math.Max(120, U.Ceil5(h * 0.6) > 300 ? 300 : Math.Ceiling(h * 0.6 / 10) * 10)); Cover(); break;
                 case "B6":
                     p["tv"] = Plate(Math.Max(10, h <= 300 ? 12 : 16)); p.Set("hv", Math.Max(200, Math.Min(400, Math.Ceiling(h * 0.8 / 10) * 10))); p.Set("hr", Math.Max(120, Math.Round(p.D("hv") * 0.6 / 10) * 10));
