@@ -41,7 +41,10 @@ namespace Ook.Steel.Core
     /// <summary>Rectangular plate: corner O, L along U, W along V, T along N = U × V. Cuts: corner (at the end of U, of V) with its legs along U and V.</summary>
     public class PPlate
     {
-        public string Id, Role, Host; public P3 O, U, V; public double L, W, T; public List<(bool u, bool v, double cu, double cv)> Cuts = new List<(bool, bool, double, double)>();
+        public string Id, Role, Host; public P3 O, U, V; public double L, W, T;
+        /// <summary>A disc of diameter L (= W).</summary>
+        public bool Round;
+        public List<(bool u, bool v, double cu, double cv)> Cuts = new List<(bool, bool, double, double)>();
         /// <summary>Planes that cut the plate off: a point and the normal of the side that goes.</summary>
         public readonly List<(P3 p, P3 n)> Planes = new List<(P3, P3)>();
         /// <summary>Boxes cut out from an edge: from p along dir (len) and along n (h), through the whole thickness.</summary>

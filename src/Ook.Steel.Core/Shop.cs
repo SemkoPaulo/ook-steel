@@ -218,6 +218,7 @@ namespace Ook.Steel.Core
                         Place.WeldName(fi, butt, Probe.IsSiteWeld(fi));     // welds of older builds get their names here
                         size = (butt ? "t" + U.F(Mm("Thickness")) : "z" + (fi.LookupParameter("Leg")?.AsInteger() ?? 0));     // the length has its own column: schedules add it up
                     }
+                    else if (RoundPlateFamily.Is(fi)) size = $"{U.F(U.Mm(fi.Symbol.get_Parameter(FamilyService.ThicknessGuid)?.AsDouble() ?? 0))}xØ{U.F(Math.Round(Mm(ParamNames.PlateLength), 1))}";
                     else if (Probe.IsPlate(fi)) size = $"{U.F(U.Mm(fi.Symbol.get_Parameter(FamilyService.ThicknessGuid)?.AsDouble() ?? 0))}x{U.F(Math.Round(Mm(ParamNames.PlateWidth), 1))}x{U.F(Math.Round(Mm(ParamNames.PlateLength), 1))}";
                     else if (fi.Location is LocationCurve) size = "L" + (Schedules.Split(ParamNames.Get(fi.Symbol, ParamNames.ProfileName)?.AsString()) ?? Schedules.Split(fi.Symbol.Name) ?? ("", "")).size;     // the length is a column of its own
                     else continue;
@@ -313,7 +314,7 @@ namespace Ook.Steel.Core
         public static bool IsWeld(Element e) => (e as FamilyInstance)?.Symbol?.FamilyName is string n && (n == FamilyService.WeldName || WeldButtFamily.IsButt(n));
         /// <summary>Round weld round a tube: a family of its own, with Leg and Length like the straight fillet weld.</summary>
         public static bool IsRing(Element e) => WeldRingFamily.IsRing((e as FamilyInstance)?.Symbol?.FamilyName);
-        public static bool IsPlate(Element e) => FamilyService.PlateNames.Contains((e as FamilyInstance)?.Symbol?.FamilyName);
+        public static bool IsPlate(Element e) => FamilyService.PlateNames.Contains((e as FamilyInstance)?.Symbol?.FamilyName) || RoundPlateFamily.Is(e);
         public static bool IsSiteWeld(Element e)
         {
             var fi = e as FamilyInstance; if (fi == null) return false;

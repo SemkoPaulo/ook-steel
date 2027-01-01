@@ -164,8 +164,8 @@ namespace Ook.Steel.BeamColumn
         internal static bool HasCap(string kind) => EndOf(kind, false, MemberKind.ColumnI).end != ColumnEnd.Bare || Diaphragms(kind);
         static void Lid(Iso s, MemberKind col, double z)
         {
-            bool round = col == MemberKind.ColumnRoundTube; double o = (round ? R : Hc / 2) + 20, w = o * Math.Tan(Math.PI / 8);
-            if (round) s.At().PlateXY(z, z + Cap, Iso.End, new[] { o, -w, o, w, w, o, -w, o, -o, w, -o, -w, -w, -o, w, -o });   // an octagon, as it is built
+            bool round = col == MemberKind.ColumnRoundTube; double o = (round ? R : Hc / 2) + 20;
+            if (round) s.At().Disc(o, z, z + Cap, Iso.End);
             else s.At().Plate(-o, o, -o, o, z, z + Cap, Iso.End);
         }
         /// <summary>S and C types: at the column top the upper diaphragm is a full plate on the end of the tube (Pavel 2026-12-24).</summary>

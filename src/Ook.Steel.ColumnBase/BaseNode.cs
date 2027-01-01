@@ -45,6 +45,7 @@ namespace Ook.Steel.ColumnBase
             if (sizes.Count > 0)
                 using (var t = new Transaction(doc, "Load Ook angle families")) { t.Start(); foreach (var k in sizes.Select(a => (a.Equal, a.En)).Distinct()) AngleFamily.Ensure(doc, k.Equal, k.En); t.Commit(); }
             var b = new Builder(Code, new Sec(), p); if (Code != "V1") AnchorFamily.Ensure(doc, b.Dia, b.Drilled);
+            if (Builder.Shapes[0] == p.S("psh")) RoundPlateFamily.Ensure(doc, new Builder(Code, new Sec { S = Shape.O }, p).PlateL);
         }
 
         public Element Build(Document doc, object ctx, ParamSet p, ConnectionRecord rec)
@@ -60,7 +61,7 @@ namespace Ook.Steel.ColumnBase
                 var f = new LocalFrame { O = c.Pt(q.O), U = c.Dir(q.U), V = c.Dir(q.V), N = c.Dir(q.N) }; var inside = c.Pt(q.P(q.L / 2, q.W / 2, 0));
                 // a plate takes a face parallel to it as its host; radial ribs find none and stand on their own reference plane
                 var host = q.Host == null ? null : Host(q.Host); if (host != null && GeoUtil.FaceAt(host, f.N, inside, U.Ft(2000)) == null && GeoUtil.FaceAt(host, -f.N, inside, U.Ft(2000)) == null) host = null;
-                var fi = Place.Plate(doc, host, f, q.L, q.W, q.T, inside).As(q.Role); Keep(fi, q.Id);
+                var fi = Place.Plate(doc, host, f, q.L, q.W, q.T, inside, 0, q.Round).As(q.Role); Keep(fi, q.Id);
                 foreach (var (u, v, cu, cv) in q.Cuts) Place.Chamfer(doc, fi, c.Pt(q.P(u ? q.L : 0, v ? q.W : 0, q.T / 2)), f.U, cu, cv);
             }
             var cage = new List<ElementId>(); var level = l.Angles.Count > 0 ? Place.LevelFor(doc, c.Column, c.O) : null;
@@ -85,15 +86,12 @@ namespace Ook.Steel.ColumnBase
             var look = new SolidOptions(Material(doc), ElementId.InvalidElementId);
             Solid Prism(IList<XYZ> pts, double h) { var loop = new CurveLoop(); for (int i = 0; i < pts.Count; i++) loop.Append(Line.CreateBound(pts[i], pts[(i + 1) % pts.Count])); return GeometryCreationUtilities.CreateExtrusionGeometry(new List<CurveLoop> { loop }, XYZ.BasisZ, U.Ft(h), look); }
             Solid Box(double x0, double x1, double y0, double y1) => Prism(new[] { c.Pt(new P3(x0, y0, 0)), c.Pt(new P3(x1, y0, 0)), c.Pt(new P3(x1, y1, 0)), c.Pt(new P3(x0, y1, 0)) }, l.GroutT);
-            var s = Prism(Enumerable.Range(0, l.Grout.Length / 2).Select(i => c.Pt(new P3(l.Grout[2 * i], l.Grout[2 * i + 1], 0))).ToList(), l.GroutT);
+            Solid Disc(P3 at, double rad) { var m = c.Pt(at); var loop = new CurveLoop(); foreach (var k in new[] { 0, 1 }) loop.Append(Arc.Create(m, U.Ft(rad), k * Math.PI, (k + 1) * Math.PI, XYZ.BasisX, XYZ.BasisY)); return GeometryCreationUtilities.CreateExtrusionGeometry(new List<CurveLoop> { loop }, XYZ.BasisZ, U.Ft(l.GroutT), look); }
+            var s = l.Round ? Disc(new P3((l.Grout[0] + l.Grout[2]) / 2, (l.Grout[1] + l.Grout[5]) / 2, 0), (l.Grout[2] - l.Grout[0]) / 2) : Prism(Enumerable.Range(0, l.Grout.Length / 2).Select(i => c.Pt(new P3(l.Grout[2 * i], l.Grout[2 * i + 1], 0))).ToList(), l.GroutT);
             var holes = new List<Solid>(); double r = b.LevelNut ? b.An.Plate / 2 + 0.5 : b.Hole / 2;
             foreach (var (x, y) in l.At)
                 if (b.LevelNut) holes.Add(Box(x - r, x + r, y - r, y + r));
-                else
-                {
-                    var m = c.Pt(new P3(x, y, 0)); double q = U.Ft(r); var loop = new CurveLoop(); loop.Append(Arc.Create(m, q, 0, Math.PI, XYZ.BasisX, XYZ.BasisY)); loop.Append(Arc.Create(m, q, Math.PI, 2 * Math.PI, XYZ.BasisX, XYZ.BasisY));
-                    holes.Add(GeometryCreationUtilities.CreateExtrusionGeometry(new List<CurveLoop> { loop }, XYZ.BasisZ, U.Ft(l.GroutT), look));
-                }
+                else holes.Add(Disc(new P3(x, y, 0), r));
             if (l.Plates.Any(q => q.Id == "key0")) { double k = b.P.D("keyw") / 2 + b.Kr + 1; holes.Add(Box(-k, k, -k, k)); }
             foreach (var h in holes)
                 try { s = Native.Keep(BooleanOperationsUtils.ExecuteBooleanOperation(s, h, BooleanOperationsType.Difference)) ?? s; } catch (Exception ex) { Log.Write("Grout hole: " + ex.Message); }

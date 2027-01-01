@@ -22,9 +22,9 @@ namespace Ook.Steel.ColumnBase
 
         public static IList<(string name, Sketch sketch)> Of(string code, BaseData b, ParamSet now = null)
         {
-            // now: the choices in the window (one angle or two, its side); the sizes stay the usual ones
+            // now: the choices in the window (one angle or two, its side, four or eight anchors, the shape of the plate); the sizes stay the usual ones
             b = b ?? Typical(code); bool one = code == "V3" && now?.B("one") == true; string face = now?.S("face"); if (code == "V4" || code == "V6" || one) { if (string.IsNullOrEmpty(face)) face = b.Side0 ?? b.Sides[0]; face = b.Plan().Nearest(face); b = b.Facing(face); } else face = null;
-            var p = BaseRules.Defaults(code, b, one); if (face != null) p["face"] = face; var x = BaseRules.Of(code, b, p); var l = x.Make(); var fields = BaseRules.Fields(code, b);
+            var p = BaseRules.Defaults(code, b, one); if (face != null) p["face"] = face; if (now != null) foreach (var k in new[] { "n8", "psh" }) if (p.ContainsKey(k) && now.ContainsKey(k)) p[k] = now[k]; var x = BaseRules.Of(code, b, p); var l = x.Make(); var fields = BaseRules.Fields(code, b);
             var syms = fields.Where(f => f.Sym != "" && f.Applies(fields, p)).GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.First().Sym);
             return new List<(string, Sketch)> { ("Top", new Draw { Code = code, B = b, P = p, X = x, L = l, Syms = syms }.Plan()), ("Side", new Draw { Code = code, B = b, P = p, X = x, L = l, Syms = syms }.Side()) };
         }
@@ -58,7 +58,8 @@ namespace Ook.Steel.ColumnBase
                 if (bp != null)
                 {
                     double a = Px(bp.O.X), b = Py(bp.O.Y + bp.W), w = k * bp.L, h = k * bp.W;
-                    if (L.Octagon) { double q = w * (1 - Math.Sqrt(0.5)); S.Poly(new[] { a + q, b, a + w - q, b, a + w, b + q, a + w, b + h - q, a + w - q, b + h, a + q, b + h, a, b + h - q, a, b + q }, Sketch.Plate); } else S.Rect(a, b, w, h, Sketch.Plate, true);
+                    if (L.Round) S.Poly(Sketch.Ngon(a + w / 2, b + h / 2, w / 2, 72), Sketch.Plate);
+                    else if (L.Octagon) { double q = w * (1 - Math.Sqrt(0.5)); S.Poly(new[] { a + q, b, a + w - q, b, a + w, b + q, a + w, b + h - q, a + w - q, b + h, a + q, b + h, a, b + h - q, a, b + q }, Sketch.Plate); } else S.Rect(a, b, w, h, Sketch.Plate, true);
                 }
                 foreach (var a in Cleats) { Flat(End(a, 0, 0, 0), End(a, a.Len, 0, a.B)); Flat(End(a, 0, 0, 0), End(a, a.Len, 0, a.T)); }
                 Section();

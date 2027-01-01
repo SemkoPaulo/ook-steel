@@ -120,7 +120,7 @@ namespace Ook.Steel.Colors
         {
             if (family == FamilyService.WeldName || WeldRingFamily.IsRing(family) || WeldButtFamily.IsButt(family)) return ColorGroup.Weld;
             if (FamilyService.IsBolt(family)) return ColorGroup.Bolt;
-            if (FamilyService.PlateNames.Contains(family)) return ColorGroup.Plate;
+            if (FamilyService.PlateNames.Contains(family) || RoundPlateFamily.Is(family)) return ColorGroup.Plate;
             return ColorGroup.Profile;
         }
 
@@ -163,7 +163,7 @@ namespace Ook.Steel.Colors
         {
             var cat = sym?.Category;
             if (cat == null || !Cats.Any(c => Ids.Value(cat.Id) == (long)c)) return null;
-            var fam = WeldButtFamily.IsButt(sym.FamilyName) ? WeldButtFamily.Prefix : AnchorFamily.Is(sym.FamilyName) ? AnchorFamily.Prefix : sym.FamilyName;   // one family per seam size: one entry
+            var fam = WeldButtFamily.IsButt(sym.FamilyName) ? WeldButtFamily.Prefix : AnchorFamily.Is(sym.FamilyName) ? AnchorFamily.Prefix : RoundPlateFamily.Is(sym.FamilyName) ? RoundPlateFamily.Prefix : sym.FamilyName;   // one family per seam size: one entry
             var g = GroupOf(fam, cat.Id);
             return new ColorTarget
             {

@@ -86,7 +86,7 @@ namespace Ook.Steel.BeamColumn
         {
             var p = Inner.Defaults(doc, ctx); var t = CapCtx.Of((BeamColumnCtx)ctx);
             double tc = 12, kf = Detailing.DefaultLeg(tc, Math.Min(t.Tf, t.WebT)), o = Math.Max(15, kf + 5);
-            p["capT"] = U.F(tc); p.Set("capO", o); p.Set("capK", kf);
+            p["capT"] = U.F(tc); p.Set("capO", o); if (t.C.Round) { p["capS"] = Shapes[0]; p.Set("info_capD", Across(t, p)); } p.Set("capK", kf);
             // P3w: the nuts of the top cleat are under the plate, a socket has to go over them
             double tool = Beside.AtWeb(Kind) && p.B("top") && p.ContainsKey("tt") ? U.Ceil5(p.D("tt") + 1.2 * BeamColumnAnalysis.BoltD(p) + 9 + Erection.WrenchDepth(BeamColumnAnalysis.BoltD(p))) : 0;
             p.Set("capZ", Math.Round(Math.Max(Math.Max(tool, U.Ceil5(Above(p) + kf + 5)), t.Top - tc - BeamTop(t, o)), 1));
@@ -113,6 +113,7 @@ namespace Ook.Steel.BeamColumn
                 new FieldDef("Column top", "cap", "Cap plate on the column top", FieldKind.Bool),
                 CanFlush((BeamColumnCtx)ctx) && !Beside.AtWeb(Kind) ? new FieldDef("Column top", "capF", "Flush with the beam top (room for purlins)", FieldKind.Bool) { Needs = new[] { "cap" } } : null,
                 CanFlush((BeamColumnCtx)ctx) && !Beside.AtWeb(Kind) && FlushCap.Inclined(doc, (BeamColumnCtx)ctx) ? new FieldDef("Column top", "capI", FlushCap.InclinedName, FieldKind.Bool) { Needs = new[] { "cap", "capF" } } : null,
+                ((BeamColumnCtx)ctx).Round ? new FieldDef("Column top", "capS", "Cap plate shape", FieldKind.Choice) { Options = Shapes.ToList() } : null,
                 new FieldDef("Column top", "capT", "Cap plate thickness", FieldKind.Choice) { Options = CapParts.ThicknessOptions, Sym = "tc" },
                 new FieldDef("Column top", "capZ", "Cap plate above the beam top") { Sym = "z" },
                 new FieldDef("Column top", "capO", "Cap plate beyond the column") { Sym = "c" },
@@ -142,10 +143,18 @@ namespace Ook.Steel.BeamColumn
             L.Add(Check.Rule(o >= k + 3 - 1e-6, Severity.Error, $"Cap plate beyond the column {U.F(o)} ≥ weld leg + 3 = {U.F(k + 3)}"));
             CapParts.ColumnLength(L, t.C, BeamTop(t, o) + p.D("capZ") - t.Top);
             if (p.B("welds")) CapParts.ColumnWeld(L, t, p.D("capK"), tc);
+            if (t.C.Round) p.Set("info_capD", Across(t, p));
             return L;
         }
 
-        public void Prepare(Document doc, ParamSet p) { Inner.Prepare(doc, p); if (p.B("cap") && p.B("capF") && p.B("capI")) CutterFamily.Ensure(doc); }
+        public void Prepare(Document doc, ParamSet p)
+        {
+            Inner.Prepare(doc, p); if (p.B("cap") && p.B("capF") && p.B("capI")) CutterFamily.Ensure(doc);
+            if (p.B("cap") && p.S("capS") == Shapes[0] && p.D("info_capD") > 0) RoundPlateFamily.Ensure(doc, p.D("info_capD"));
+        }
+        /// <summary>Cap plate on a round column (Pavel 2027-01-01): nothing butts its edge, so the usual one is round. A joint of an older build has no word about it: an octagon.</summary>
+        static readonly string[] Shapes = { "Round", "Octagonal", "Square" };
+        static double Across(CapCtx t, ParamSet p) => Math.Round(t.CD + 2 * p.D("capO"), 2);
 
         public Element Build(Document doc, object ctx, ParamSet p, ConnectionRecord rec)
         {
@@ -163,10 +172,11 @@ namespace Ook.Steel.BeamColumn
             var lv = t.Level(BeamTop(t, o) + p.D("capZ") + tc); var notes = new List<string>();
             CapParts.FitColumn(doc, t, new[] { lv }, tc, rec);
             var main = Inner.Build(doc, ctx, p, rec);
-            var cap = CapParts.Cap(doc, lv, -t.CD / 2 - o, t.CD / 2 + o, -t.CW / 2 - o, t.CW / 2 + o, tc, rec);
-            if (t.C.Round)
+            bool disc = t.C.Round && p.S("capS") == Shapes[0]; double ro = Across(t, p) / 2;
+            var cap = disc ? CapParts.Cap(doc, lv, -ro, ro, -ro, ro, tc, rec, 0, true) : CapParts.Cap(doc, lv, -t.CD / 2 - o, t.CD / 2 + o, -t.CW / 2 - o, t.CW / 2 + o, tc, rec);
+            if (t.C.Round && !disc && p.S("capS") != Shapes[2])
             {
-                // a round column: the four corners go, an octagon follows the tube with the same edge all round (Pavel 2026-12-25)
+                // the four corners go, an octagon follows the tube with the same edge all round
                 double half = t.CD / 2 + o, leg = half * (2 - Math.Sqrt(2));
                 foreach (int a in new[] { -1, 1 })
                     foreach (int r in new[] { -1, 1 })

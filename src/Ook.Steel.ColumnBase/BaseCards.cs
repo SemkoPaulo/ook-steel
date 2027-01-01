@@ -58,11 +58,10 @@ namespace Ook.Steel.ColumnBase
             }
             void Around() { S.WeldY(Half, 0, 11, 11, -Half, Half).WeldX(-Half, Half, -Half, 0, -11, 11); }
             /// <summary>Base plate, grout and the top of the foundation.</summary>
-            public Base Plate(double a, double b, bool octagon = false)
+            public Base Plate(double a, double b, bool round = false)
             {
                 S.At();
-                double[] Oct(double r) { double w = r * Math.Tan(Math.PI / 8); return new[] { r, -w, r, w, w, r, -w, r, -r, w, -r, -w, -w, -r, w, -r }; }
-                if (octagon) S.PlateXY(-T, 0, Iso.End, Oct(a)).PlateXY(-T - Gr, -T, Grout, Oct(a + 12));
+                if (round) S.Disc(a, -T, 0, Iso.End).Disc(a + 12, -T - Gr, -T, Grout);
                 else S.Plate(-a, a, -b, b, -T, 0, Iso.End).Plate(-a - 12, a + 12, -b - 12, b + 12, -T - Gr, -T, Grout);
                 if (!Bare) S.Plate(-a - 45, a + 45, -b - 45, b + 45, -T - Gr - 70, -T - Gr, Concrete);
                 return this;
