@@ -8,6 +8,7 @@ Pavel 2026-12-26: the dimensions window is one of the most important parts of th
 2. Only the field that was touched loses Auto. Values that follow from it stay on Auto.
 3. The plugin never ticks Auto itself (23 Dec). One exception: a plate size with a single size behind it (P7 length and edge beyond the beam, flange plate length and its edge) is one size in two fields, the last one typed counts.
 4. The result does not depend on the order of typing: `AutoSize.Solve` always starts from the defaults.
+   In bases and beam to beam every Auto field has a `Follow`: its usual size for the choices typed so far (anchor, bolt, rows, plate).
 5. Auto ticked again gives the usual size back.
 6. A connection opened with Edit shows the sizes it was built with, with the same Auto ticks (`_hand`, stored with the connection since v137). A value that differs from the default is NOT proof that the user typed it: it may follow from another one.
 7. Every change can be undone in the same window and after Edit. No size may lock another one that the user did not type.
