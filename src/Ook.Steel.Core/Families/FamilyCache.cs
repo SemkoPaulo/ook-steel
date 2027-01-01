@@ -25,6 +25,41 @@ namespace Ook.Steel.Core.Families
 
         static string Shipped => Path.Combine(Path.GetDirectoryName(Log.PathName), "families");
 
+        /// <summary>Families that the plugin builds itself and that are always the same: with Revit 2027 they come ready, so that nobody's Revit has to build and
+        /// save them (Pavel 2027-01-01; a fault of Autodesk, see FamilyService.Direct). Butt welds, ring welds and the rest depend on the members.
+        /// After a change of a builder its folder gets a new number (v3, anchor1, round1); then run FamilyCacheShip.</summary>
+        static IEnumerable<(string path, Action<Application> build)> Built()
+        {
+            yield return (WeldFamily.CachePath, a => WeldFamily.Build(a, WeldFamily.CachePath));
+            yield return (CutterFamily.SizedPath, a => CutterFamily.MakeSized(a));
+            var round = RoundPlateFamily.PathOf(RoundPlateFamily.Prefix); yield return (round, a => RoundPlateFamily.Build(a, round, 0));
+            foreach (bool drilled in new[] { false, true })
+                foreach (int d in drilled ? new[] { 12, 16, 20, 24 } : new[] { 16, 20, 24, 30, 36, 42 }) { var p = AnchorFamily.PathOf(d, drilled); yield return (p, a => AnchorFamily.Build(a, p, d, drilled)); }
+            foreach (int scale in new[] { 5, 10, 20, 50, 100 }) foreach (bool site in new[] { false, true }) yield return (WeldLineFamily.CachePath(WeldLineFamily.Name(scale, site)), a => WeldLineFamily.Make(a, scale, site));
+        }
+
+        /// <summary>The folder of the built families of this Revit version, ...\v3\2027, and the same families in the plugin, families\v3.</summary>
+        static string BuiltFolder => Path.GetDirectoryName(WeldFamily.CachePath);
+        static string BuiltShipped => Path.Combine(Shipped, Path.GetFileName(Path.GetDirectoryName(BuiltFolder)));
+
+        static bool _copied;
+        /// <summary>Puts the ready families of the plugin where the builders look for theirs. What is there already stays.</summary>
+        static void CopyBuilt()
+        {
+            if (_copied) return; _copied = true; int n = 0;
+            try
+            {
+                if (!Directory.Exists(BuiltShipped)) return;
+                foreach (var from in Directory.GetFiles(BuiltShipped, "*.rfa", SearchOption.AllDirectories))
+                {
+                    var to = Path.Combine(BuiltFolder, from.Substring(BuiltShipped.Length + 1)); if (File.Exists(to)) continue;
+                    Directory.CreateDirectory(Path.GetDirectoryName(to)); File.Copy(from, to + ".part", true); File.Move(to + ".part", to); n++;   // never half a family under the final name
+                }
+            }
+            catch (Exception ex) { Log.Write("Ready families: " + ex); }
+            if (n > 0) Log.Write($"Ready families: {n} copied to {BuiltFolder}");
+        }
+
         /// <summary>Is there still something to upgrade in this Revit?</summary>
         public static bool Missing() => !_done && Files.Any(f => Find(f) == null && Tries(f) < 2);
 
@@ -33,7 +68,15 @@ namespace Ook.Steel.Core.Families
         public static Autodesk.Revit.UI.Result Ship(Autodesk.Revit.UI.UIApplication ui)
         {
             Directory.CreateDirectory(Shipped); int n = 0;
-            foreach (var old in Directory.GetFiles(Shipped)) File.Delete(old);
+            foreach (var old in Directory.GetFiles(Shipped, "*", SearchOption.AllDirectories)) File.Delete(old);
+            int b = 0, made = 0;
+            foreach (var (path, build) in Built())
+            {
+                if (!File.Exists(path)) { build(ui.Application); made++; }
+                if (!File.Exists(path)) { Log.Write("BAD family not built: " + path); continue; }
+                var to = Path.Combine(BuiltShipped, path.Substring(BuiltFolder.Length + 1)); Directory.CreateDirectory(Path.GetDirectoryName(to)); File.Copy(path, to, true); b++;
+            }
+            Log.Write($"Ready families: {b} put into {BuiltShipped}, {made} of them built now");
             foreach (var f in Files) { var p = PathOf(f); if (File.Exists(p)) { File.Copy(p, Path.Combine(Shipped, Path.GetFileName(p)), true); n++; } }
             Log.Write($"Family cache: {n} of {Files.Length} files put into {Shipped}"); return Autodesk.Revit.UI.Result.Succeeded;
         }
@@ -72,6 +115,7 @@ namespace Ook.Steel.Core.Families
         /// <summary>Upgrades what is missing. OUTSIDE a transaction, before the first command of a Revit session. A failure is only logged.</summary>
         public static void Prepare(Application app)
         {
+            CopyBuilt();
             if (_done) return;
             _done = true; // one try per session: a failure must not slow down every click
             List<string> todo;

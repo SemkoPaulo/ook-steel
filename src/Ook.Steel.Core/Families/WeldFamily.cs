@@ -160,12 +160,9 @@ namespace Ook.Steel.Core.Families
                     DetailLevels.Set(fd);
                     if (t.Commit() != TransactionStatus.Committed) throw new OokException("Revit did not accept the family.");
                 }
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                var tmp = Path.Combine(Path.GetDirectoryName(path), FamilyService.WeldName + ".rfa");
-                fd.SaveAs(tmp, new SaveAsOptions { OverwriteExistingFile = true });
+                FamilyService.Finish(fd, path);
             }
             finally { fd.Close(false); }
-            Log.Write("Weld family saved to " + path);
         }
     }
 }

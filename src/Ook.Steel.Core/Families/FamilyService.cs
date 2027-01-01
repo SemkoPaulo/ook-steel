@@ -73,6 +73,40 @@ namespace Ook.Steel.Core.Families
             return ExtractResource(res, prefix + System.Diagnostics.Process.GetCurrentProcess().Id + ".rfa");
         }
 
+        /// <summary>Revit 2027 can close by itself when an add-in saves family after family (fault of Autodesk, REVIT-252520, in AdpSDKCore.dll; 1 Jan 2027).
+        /// There a family that is not ready yet goes from the family editor straight into the project, no file is saved and none is kept.</summary>
+        static bool Direct => typeof(Document).Assembly.GetName().Version.Major >= 27;
+
+        static Document _into; static Family _loaded; static string _name;
+
+        /// <summary>The family built and loaded without a file, or null: then it is saved and loaded as in the older versions.</summary>
+        static Family BuiltInto(Document doc, string path, Action build)
+        {
+            var time = System.Diagnostics.Stopwatch.StartNew(); _into = doc; _loaded = null; _name = Path.GetFileNameWithoutExtension(path);
+            try { build(); } catch (Exception ex) { Log.Write("Family not loaded from the editor, it is saved first: " + _name + ": " + ex); _loaded = null; }
+            finally { _into = null; }
+            var f = _loaded; _loaded = null; if (f != null) Log.Write($"Family loaded without a file: {f.Name}, {time.ElapsedMilliseconds} ms"); return f;
+        }
+
+        /// <summary>The end of every builder: saves the family under 'path', or loads it at once into the project that waits for it (LoadBuilt).</summary>
+        internal static void Finish(Document fd, string path)
+        {
+            if (_into == null)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)); fd.SaveAs(path, new SaveAsOptions { OverwriteExistingFile = true, MaximumBackups = 1 });
+                Log.Write("Family saved to " + path); return;
+            }
+            var f = fd.LoadFamily(_into, new AsBuilt());
+            if (f.Name != _name) using (var t = new Transaction(_into, "Name of the family")) { t.Start(); f.Name = _name; if (t.Commit() != TransactionStatus.Committed) throw new OokException("Revit did not accept the name of the family."); }
+            _loaded = f;
+        }
+
+        class AsBuilt : IFamilyLoadOptions
+        {
+            public bool OnFamilyFound(bool inUse, out bool overwrite) { overwrite = true; return true; }
+            public bool OnSharedFamilyFound(Family shared, bool inUse, out FamilySource source, out bool overwrite) { source = FamilySource.Family; overwrite = true; return true; }
+        }
+
         /// <summary>Loads a family that the plugin builds itself and keeps in 'path' for the next projects; built first when there is none.
         /// A kept file that Revit cannot load (damaged by a power cut while it was saved) is built once more. OUTSIDE a transaction.</summary>
         internal static Family LoadBuilt(Document doc, string path, string title, Func<Family> find, Action build)
@@ -80,6 +114,7 @@ namespace Ook.Steel.Core.Families
             while (true)
             {
                 bool kept = File.Exists(path);
+                if (!kept && Direct && BuiltInto(doc, path, build) is Family at) return at;
                 if (!kept) build();
                 try
                 {

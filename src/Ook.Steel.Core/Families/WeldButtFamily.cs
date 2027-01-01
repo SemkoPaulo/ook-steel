@@ -95,11 +95,9 @@ namespace Ook.Steel.Core.Families
                     DetailLevels.Set(fd);
                     if (t.Commit() != TransactionStatus.Committed) throw new OokException("Revit did not accept the family.");
                 }
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                fd.SaveAs(path, new SaveAsOptions { OverwriteExistingFile = true });
+                FamilyService.Finish(fd, path);
             }
             finally { fd.Close(false); }
-            Log.Write("Butt weld family saved to " + path);
         }
     }
 }

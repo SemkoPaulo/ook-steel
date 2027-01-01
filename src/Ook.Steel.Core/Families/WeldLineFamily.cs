@@ -23,7 +23,7 @@ namespace Ook.Steel.Core.Families
 
         public static string Name(int scale, bool site) => $"{Prefix} {(site ? "Site" : "Shop")} 1-{scale}";
         public static bool Is(string family) => family != null && family.StartsWith(Prefix, StringComparison.Ordinal);
-        static string CachePath(string name) => Path.Combine(Path.GetDirectoryName(WeldFamily.CachePath), name + ".rfa");
+        internal static string CachePath(string name) => Path.Combine(Path.GetDirectoryName(WeldFamily.CachePath), name + ".rfa");
 
         /// <summary>The type for a scale, or null: then the marks are drawn as a group.</summary>
         public static FamilySymbol Type(Document doc, int scale, bool site)
@@ -52,16 +52,19 @@ namespace Ook.Steel.Core.Families
                         continue;
                     }
                     if (_failed && !File.Exists(CachePath(name))) return;
-                    var f = FamilyService.LoadBuilt(doc, CachePath(name), "Load weld symbols", () => FamilyService.Find(doc, new[] { name }), () =>
-                    {
-                        var tpl = Template(doc.Application);
-                        try { if (tpl == null) throw new OokException("no line based detail template"); Build(doc.Application, tpl, CachePath(name), scale, site); }
-                        catch (Exception ex) { Log.Write("Weld symbols: " + ex.Message + " The base in the plugin is used."); Build(doc.Application, null, CachePath(name), scale, site); }
-                    });
+                    var f = FamilyService.LoadBuilt(doc, CachePath(name), "Load weld symbols", () => FamilyService.Find(doc, new[] { name }), () => Make(doc.Application, scale, site));
                     if (f == null) throw new OokException("Revit did not load the family.");
                 }
                 catch (Exception ex) { _failed = true; Log.Write("Weld symbol family " + name + ", groups are used: " + ex); return; }
             }
+        }
+
+        /// <summary>One family from the template of the computer, or from the base in the plugin.</summary>
+        internal static void Make(Application app, int scale, bool site)
+        {
+            var path = CachePath(Name(scale, site)); var tpl = Template(app);
+            try { if (tpl == null) throw new OokException("no line based detail template"); Build(app, tpl, path, scale, site); }
+            catch (Exception ex) { Log.Write("Weld symbols: " + ex.Message + " The base in the plugin is used."); Build(app, null, path, scale, site); }
         }
 
         static string Template(Application app)
@@ -160,11 +163,9 @@ namespace Ook.Steel.Core.Families
                     fm.Set(len[0], 10 * step);
                     if (t.Commit() != TransactionStatus.Committed) throw new OokException("Revit did not accept the family.");
                 }
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                fd.SaveAs(path, new SaveAsOptions { OverwriteExistingFile = true });
+                FamilyService.Finish(fd, path);
             }
             finally { fd.Close(false); }
-            Log.Write("Weld symbol family saved to " + path);
         }
     }
 }

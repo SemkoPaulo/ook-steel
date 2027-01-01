@@ -1,3 +1,4 @@
+using Autodesk.Revit.ApplicationServices;
 using System;
 using System.IO;
 using System.Linq;
@@ -32,7 +33,7 @@ namespace Ook.Steel.Core.Families
         /// <summary>The void with free sizes: it starts at the origin along X and along Y and goes up from the host plane.</summary>
         internal const string Sized = Name + " Sized Coarse";
         internal const string PL = "Cut Length", PW = "Cut Width", PH = "Cut Height";
-        static string SizedPath => Path.Combine(Path.GetDirectoryName(WeldFamily.CachePath), Sized + ".rfa");
+        internal static string SizedPath => Path.Combine(Path.GetDirectoryName(WeldFamily.CachePath), Sized + ".rfa");
         /// <summary>Is it ready in the project or on this computer?</summary>
         internal static bool HasSized(Document doc) => Only == null && (FamilyService.Find(doc, new[] { Sized }) != null || File.Exists(SizedPath));
 
@@ -56,7 +57,7 @@ namespace Ook.Steel.Core.Families
         /// largest cutter is used then. The families come into the project with the cut itself (Type).</summary>
         public static void Ensure(Document doc)
         {
-            if (FamilyService.Find(doc, new[] { Sized }) != null || MakeSized(doc)) return;
+            if (FamilyService.Find(doc, new[] { Sized }) != null || MakeSized(doc.Application)) return;
             foreach (var b in Boxes) if (!Make(doc, b)) return;   // one failure is enough, the others would fail too
         }
 
@@ -89,7 +90,7 @@ namespace Ook.Steel.Core.Families
                 double v = 0; void Add(GeometryElement ge) { foreach (var o in ge) if (o is Solid s) v += s.Volume; else if (o is GeometryInstance gi) Add(Ook.Steel.Core.Geometry.Native.Keep(gi.GetInstanceGeometry())); }
                 Add(Ook.Steel.Core.Geometry.Native.Keep(col.get_Geometry(new Options { DetailLevel = l }))); return $"{l} {v * Math.Pow(304.8, 3) / 1000:0} cm³";
             }));
-            bool free = MakeSized(doc); Log.Write("CUTTER with free sizes " + (free ? "made" : "NOT made"));
+            bool free = MakeSized(doc.Application); Log.Write("CUTTER with free sizes " + (free ? "made" : "NOT made"));
             var boxes = new Box[] { null }.Concat(Boxes).ToArray(); bool made = true;
             foreach (var b in Boxes) made &= Make(doc, b);
             Log.Write($"CUTTER column {Ids.Value(col.Id)}, families {(made ? "made" : "NOT made")}; whole: {Volumes()}");
@@ -119,14 +120,14 @@ namespace Ook.Steel.Core.Families
 
         /// <summary>The family with free sizes: the side faces of the void are locked to reference planes, two dimensions carry the parameters. It is
         /// measured with other sizes before it is saved.</summary>
-        internal static bool MakeSized(Document doc)
+        internal static bool MakeSized(Application app)
         {
             if (File.Exists(SizedPath)) return true;
             if (_sizedFailed) return false;
             Document fd = null; var part = SizedPath + ".part.rfa";
             try
             {
-                fd = doc.Application.OpenDocumentFile(FamilyService.ExtractBase("Cutter.rfa", "OOK_CutterBase_"));
+                fd = app.OpenDocumentFile(FamilyService.ExtractBase("Cutter.rfa", "OOK_CutterBase_"));
                 using (var t = new Transaction(fd, "Cutter " + Sized))
                 {
                     SelfTest.Quiet(t); t.Start();

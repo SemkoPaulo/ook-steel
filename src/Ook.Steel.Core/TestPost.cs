@@ -16,8 +16,8 @@ namespace Ook.Steel.Core
             var list = new List<(double, string)>();
             try
             {
-                var tpl = Template(app); if (tpl == null) { Log.Write("Test posts: no column template, upright beams are used"); return list; }
-                foreach (var h in sizes) { double wall = h < 200 ? 4 : 8; var path = Path.Combine(Path.GetTempPath(), "OokSteel", $"Test post {h}x{wall}.rfa"); Directory.CreateDirectory(Path.GetDirectoryName(path)); Build(app, tpl, path, h, wall); list.Add((h, path)); }
+                string tpl = null;   // kept between the runs: every saved family can bring Revit 2027 down
+                foreach (var h in sizes) { double wall = h < 200 ? 4 : 8; var path = Path.Combine(Path.GetTempPath(), "OokSteel", app.VersionNumber, $"Test post {h}x{wall}.rfa"); Directory.CreateDirectory(Path.GetDirectoryName(path)); if (!File.Exists(path)) { tpl = tpl ?? Template(app); if (tpl == null) { Log.Write("Test posts: no column template, upright beams are used"); list.Clear(); return list; } Build(app, tpl, path, h, wall); } list.Add((h, path)); }
             }
             catch (Exception ex) { Log.Write("Test posts, upright beams are used: " + ex); list.Clear(); }
             return list;

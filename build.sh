@@ -17,7 +17,15 @@ want = set()
 for f in ('Plate.rfa', 'Bolts.rfa', 'WeldBase.rfa', 'Cutter.rfa', 'BreakLine.rfa', 'AngleEqual.rfa', 'AngleUnequal.rfa', 'Schedules.rvt'):
     n, e = os.path.splitext(f); want.add(n + '-' + hashlib.sha256(open(res + f, 'rb').read()).hexdigest()[:10] + e)
 for d in glob.glob('extension/OokSteel.extension/dlls/*/families'):
-    if set(os.listdir(d)) != want: bad += 1; print('OLD FAMILIES in', d, ': run FamilyCacheShip in that Revit; differ:', sorted(set(os.listdir(d)) ^ want))
+    files = {f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f))}
+    # the ready families that the plugin builds itself (FamilyCache.Built): their folders carry the numbers of the builders
+    import re
+    src = lambda f: open('src/Ook.Steel.Core/Families/' + f + '.cs', encoding='utf-8').read()
+    v = re.search(r'"SteelConnections", "(v\d+)"', src('WeldFamily')).group(1)
+    need = {v, v + '/' + re.search(r'"(anchor\d+)"', src('AnchorFamily')).group(1), v + '/' + re.search(r'"(round\d+)"', src('RoundPlateFamily')).group(1)}
+    have = {os.path.relpath(x[0], d) for x in os.walk(d)} - {'.'}
+    if have != need: bad += 1; print('READY FAMILIES in', d, ': run FamilyCacheShip in that Revit; folders', sorted(have), 'instead of', sorted(need))
+    if files != want: bad += 1; print('OLD FAMILIES in', d, ': run FamilyCacheShip in that Revit; differ:', sorted(files ^ want))
 sys.exit(1 if bad else 0)
 PY
 rm -rf dist; mkdir -p dist

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Autodesk.Revit.ApplicationServices;
 using Autodesk.Revit.DB;
 using Ook.Steel.Core.Geometry;
 
@@ -19,7 +20,7 @@ namespace Ook.Steel.Core.Families
         public static bool Is(string familyName) => familyName != null && familyName.StartsWith(Prefix, StringComparison.Ordinal);
         public static bool Is(Element e) => Is((e as FamilyInstance)?.Symbol?.FamilyName);
         static string Fixed(double d) => Prefix + " D" + U.F(Math.Round(d, 2));
-        static string PathOf(string name) => Path.Combine(Path.GetDirectoryName(WeldFamily.CachePath), "round1", name + ".rfa");
+        internal static string PathOf(string name) => Path.Combine(Path.GetDirectoryName(WeldFamily.CachePath), "round1", name + ".rfa");
 
         static bool _failed;   // one try per session
         /// <summary>The family for a plate of diameter d, mm. OUTSIDE a transaction.</summary>
@@ -34,17 +35,17 @@ namespace Ook.Steel.Core.Families
         }
         static Family Load(Document doc, string name, double d)
         {
-            var path = PathOf(name); return FamilyService.LoadBuilt(doc, path, "Load round plate family", () => FamilyService.Find(doc, new[] { name }), () => Build(doc, path, d));
+            var path = PathOf(name); return FamilyService.LoadBuilt(doc, path, "Load round plate family", () => FamilyService.Find(doc, new[] { name }), () => Build(doc.Application, path, d));
         }
         public static Family Find(Document doc, double d) => FamilyService.Find(doc, new[] { Prefix, Fixed(d) });
 
         static List<Solid> Shape(Element form, bool refs = false) => Native.Keep(form.get_Geometry(new Options { ComputeReferences = refs })).OfType<Solid>().Where(s => s.Volume > 1e-9).ToList();
 
         /// <param name="d">diameter built in, mm; 0: free</param>
-        static void Build(Document doc, string path, double d)
+        internal static void Build(Application app, string path, double d)
         {
-            Log.Write("Building round plate family " + Path.GetFileName(path)); var part = path + ".part.rfa";
-            var fd = doc.Application.OpenDocumentFile(FamilyService.ExtractBase("Plate.rfa", "OOK_PlateBase_"));
+            Log.Write("Building round plate family " + Path.GetFileName(path));
+            var fd = app.OpenDocumentFile(FamilyService.ExtractBase("Plate.rfa", "OOK_PlateBase_"));
             try
             {
                 using (var t = new Transaction(fd, "Round plate"))
@@ -109,12 +110,9 @@ namespace Ook.Steel.Core.Families
                     }
                     if (t.Commit() != TransactionStatus.Committed) throw new OokException("Revit did not accept the family.");
                 }
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                fd.SaveAs(part, new SaveAsOptions { OverwriteExistingFile = true, MaximumBackups = 1 }); fd.Close(false); fd = null;
-                File.Move(part, path);   // a power cut never leaves half a family under the final name
-                Log.Write("Round plate family saved to " + path);
+                FamilyService.Finish(fd, path);
             }
-            finally { try { fd?.Close(false); } catch (Exception ex) { Log.Write("Round plate family not closed: " + ex.Message); } }
+            finally { try { fd.Close(false); } catch (Exception ex) { Log.Write("Round plate family not closed: " + ex.Message); } }
         }
     }
 }

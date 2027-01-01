@@ -24,7 +24,7 @@ namespace Ook.Steel.Core.Families
         /// <summary>Instance sizes: from the host face up to the top of the rod and down to its lower end (to the upper side of the plate or hook there).</summary>
         public const string Above = "Rod Above", Below = "Rod Below", LevelNut = "Levelling Nut";
 
-        static string PathOf(int d, bool drilled) => Path.Combine(Path.GetDirectoryName(WeldFamily.CachePath), "anchor1", Name(d, drilled) + ".rfa");
+        internal static string PathOf(int d, bool drilled) => Path.Combine(Path.GetDirectoryName(WeldFamily.CachePath), "anchor1", Name(d, drilled) + ".rfa");
 
         /// <summary>OUTSIDE a transaction.</summary>
         public static Family Ensure(Document doc, int d, bool drilled)
@@ -54,7 +54,7 @@ namespace Ook.Steel.Core.Families
             return v * 7.85e-6;
         }
 
-        static void Build(Application app, string path, int d, bool drilled)
+        internal static void Build(Application app, string path, int d, bool drilled)
         {
             Log.Write("Building anchor family " + Name(d, drilled));
             var a = AnchorSizes.All[d]; double hole = AnchorSizes.Hole(d, drilled); var fd = WeldFamily.NewDoc(app);
@@ -133,11 +133,9 @@ namespace Ook.Steel.Core.Families
                     DetailLevels.Set(fd);
                     if (t.Commit() != TransactionStatus.Committed) throw new OokException("Revit did not accept the family.");
                 }
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                fd.SaveAs(path, new SaveAsOptions { OverwriteExistingFile = true });
+                FamilyService.Finish(fd, path);
             }
             finally { fd.Close(false); }
-            Log.Write("Anchor family saved to " + path);
         }
 
         /// <summary>Standard and Profile Name, the shared parameters that bolt schedules list. Without them the anchor still works.</summary>
