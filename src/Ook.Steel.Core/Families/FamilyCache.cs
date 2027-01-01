@@ -60,6 +60,19 @@ namespace Ook.Steel.Core.Families
             if (n > 0) Log.Write($"Ready families: {n} copied to {BuiltFolder}");
         }
 
+        /// <summary>Developer command "ReadyTest": forgets one ready family of every folder, as on a new computer, and looks whether all come back whole.</summary>
+        public static Autodesk.Revit.UI.Result ReadyTest(Autodesk.Revit.UI.UIApplication ui)
+        {
+            foreach (var p in new[] { WeldLineFamily.CachePath(WeldLineFamily.Name(50, true)), AnchorFamily.PathOf(24, true), RoundPlateFamily.PathOf(RoundPlateFamily.Prefix) }) File.Delete(p);
+            _copied = false; CopyBuilt(); int bad = 0, n = 0;
+            foreach (var (path, _) in Built())
+            {
+                n++; if (!File.Exists(path)) { bad++; Log.Write("BAD ready family missing: " + path); continue; }
+                using (var i = BasicFileInfo.Extract(path)) if (!i.IsSavedInCurrentVersion) { bad++; Log.Write("BAD ready family of another version: " + path); }
+            }
+            Log.Write($"READYTEST done: {n - bad} good, {bad} bad"); return Autodesk.Revit.UI.Result.Succeeded;
+        }
+
         /// <summary>Is there still something to upgrade in this Revit?</summary>
         public static bool Missing() => !_done && Files.Any(f => Find(f) == null && Tries(f) < 2);
 

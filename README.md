@@ -109,7 +109,7 @@ You get drawing views of one node: sections from the sides of the ViewCube and a
 
 You can pick the scale, the sides and whether to turn the views to the column. Run it again to update the same views.
 
-Beams and columns cut off by the view get break lines. To add dimensions, open one of the sections and press **Dimensions**: you get bolt spacing, edge distances, plate sizes and gaps on this view. At the first use after a file is opened you choose a dimension type of your project, afterwards this type is used at once. The arrow under the button changes the type, to remove them, select them in the view and delete them; your own dimensions stay. In crowded nodes some dimensions have to be moved by hand.
+Beams and columns cut off by the view get break lines. To add dimensions, open one of the sections and press **Dimensions**: you get bolt spacing, edge distances, plate sizes and gaps on this view. The plugin picks the dimension type itself: one that rounds to 1 mm, if your project has it. The arrow under the button changes the type. To remove the dimensions, select them in the view and delete them; your own dimensions stay. In crowded nodes some dimensions have to be moved by hand.
 
 ## Welds
 

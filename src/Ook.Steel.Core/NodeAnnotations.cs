@@ -133,6 +133,26 @@ namespace Ook.Steel.Core
             return doc.GetElement(id) is DimensionType ? id : Types(doc).FirstOrDefault()?.Id ?? ElementId.InvalidElementId;
         }
 
+        /// <summary>The type the button "Dimensions" takes by itself (Pavel 2027-01-01): rounding nearest to 1 mm, which is what a steel drawing needs;
+        /// among equal ones a type with a 1 in its name ("… 1 mm"), then the type Revit itself would use.</summary>
+        public static DimensionType BestType(Document doc, List<DimensionType> types)
+        {
+            var usual = DefaultType(doc);
+            return types.OrderBy(t => Math.Round(Math.Abs(Math.Log(Rounding(doc, t))), 2)).ThenBy(t => Rounding(doc, t)).ThenBy(t => SaysOne(t.Name) ? 0 : 1).ThenBy(t => t.Id == usual ? 0 : 1).ThenBy(t => t.Name).FirstOrDefault();
+        }
+        /// <summary>A 1 that stands alone: not 10, 2.1, 0.1, 1:100 or 1/16.</summary>
+        internal static bool SaysOne(string name) => System.Text.RegularExpressions.Regex.IsMatch(name ?? "", @"(?<![\d:/]|\d[.,])1(?![\d:/]|[.,]\d)");
+        /// <summary>What the numbers of the type are rounded to, mm: its own setting, or the one of the project.</summary>
+        internal static double Rounding(Document doc, DimensionType type)
+        {
+            try
+            {
+                var f = type.GetUnitsFormatOptions(); if (f == null || f.UseDefault) f = doc.GetUnits().GetFormatOptions(SpecTypeId.Length);
+                return Math.Round(Math.Max(1e-6, U.Mm(UnitUtils.ConvertToInternalUnits(f.Accuracy, f.GetUnitTypeId()))), 6);
+            }
+            catch (Exception ex) { Log.Write($"Rounding of '{type.Name}': {ex.Message}"); return 1000; }   // last in the row
+        }
+
         /// <summary>A place on the drawing that a dimension can hold on to.</summary>
         class Spot { public double At; public Reference Ref; }
         class Chain { public List<Spot> Spots; public bool Vertical; public double Mid; public int Rank; public string Key => (Vertical ? "v" : "h") + string.Join(";", Spots.Select(s => Math.Round(U.Mm(s.At)))); }
