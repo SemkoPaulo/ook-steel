@@ -75,7 +75,7 @@ namespace Ook.Steel.BeamBeam
 
         public static void Run(UIApplication ui, string arg)
         {
-            var doc = ui.ActiveUIDocument.Document; string Opt(string k) => arg.Split(' ').Where(x => x.StartsWith(k + "=", StringComparison.Ordinal)).Select(x => x.Substring(k.Length + 1)).FirstOrDefault();
+            var doc = ui.ActiveUIDocument.Document; if (doc.Title.IndexOf("test", StringComparison.OrdinalIgnoreCase) < 0) { Log.Write("BAD BeamBeamTest runs only in a model with \"test\" in its name; open now: " + doc.Title); return; } Log.Write("BEAMTEST in " + doc.Title); string Opt(string k) => arg.Split(' ').Where(x => x.StartsWith(k + "=", StringComparison.Ordinal)).Select(x => x.Substring(k.Length + 1)).FirstOrDefault();
             var codes = Opt("codes")?.Split(',').ToList(); double limit = double.TryParse(Opt("min"), out var lm) ? lm : 12; bool keep = arg.Contains("samples");
             string stop = Path.Combine(Path.GetDirectoryName(Log.PathName), "ook-stop.txt"); if (File.Exists(stop)) File.Delete(stop);
             var time = Stopwatch.StartNew(); bool quiet = Flow.Quiet; Flow.Quiet = true; int ok = 0, bad = 0, n = 0; var done = new HashSet<string>();
