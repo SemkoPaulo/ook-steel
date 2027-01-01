@@ -282,15 +282,16 @@ namespace Ook.Steel.Core.Geometry
             var fi = doc.Create.NewFamilyInstance(hostRef, loc, f.U, sym);
             var pl = FindLengthParam(fi, ParamNames.PlateLength, "Рзм.Длина", "Длина", "Length", "L");
             var pw = FindLengthParam(fi, ParamNames.PlateWidth, "Рзм.Ширина", "Ширина", "Width", "B", "b");
-            if (pl == null || pw == null)
+            if ((pl == null || pw == null) && !round)
             {
                 var free = FreeLengthParams(fi);
                 Log.Write("Plate params: " + string.Join(", ", free.Select(x => x.Definition.Name)));
                 if (pl == null) pl = free.FirstOrDefault(x => x.Definition.Name.IndexOf("Длин", StringComparison.OrdinalIgnoreCase) >= 0 || x.Definition.Name.IndexOf("Length", StringComparison.OrdinalIgnoreCase) >= 0);
                 if (pw == null) pw = free.FirstOrDefault(x => x.Definition.Name.IndexOf("Шир", StringComparison.OrdinalIgnoreCase) >= 0 || x.Definition.Name.IndexOf("Width", StringComparison.OrdinalIgnoreCase) >= 0);
             }
-            if (pl == null || pw == null) throw new OokException("Plate family: length/width parameters not found.");
-            if (!pl.IsReadOnly) pl.Set(Core.U.Ft(lenMm)); if (!pw.IsReadOnly) pw.Set(Core.U.Ft(widMm));
+            // a round plate: the width follows the diameter by a formula, and in a family with a fixed diameter both are read-only; its volume is measured below
+            if (!round && (pl == null || pw == null)) throw new OokException("Plate family: length/width parameters not found.");
+            if (pl?.IsReadOnly == false) pl.Set(Core.U.Ft(lenMm)); if (pw?.IsReadOnly == false) pw.Set(Core.U.Ft(widMm));
             doc.Regenerate();
             var (mn, mx) = Box();
             // a disc lies round its origin: points of its edge need not reach the outermost ones

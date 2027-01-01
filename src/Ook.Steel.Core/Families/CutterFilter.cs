@@ -107,7 +107,7 @@ namespace Ook.Steel.Core.Families
                 {
                     var views = new FilteredElementCollector(doc).OfClass(typeof(View3D)).Cast<View3D>().Where(v => !v.IsTemplate).Take(12).Cast<View>().ToList(); double v0 = Vol(); var sw = new Stopwatch();
                     Log.Write($"CUTTERFILTER start: {voids.Count} voids, {cut.Count} members cut, {Views(doc).Count} views and templates, on {IsOn(doc)}, seen {Seen(views)}");
-                    Set(doc, false); doc.Regenerate(); int s1 = Seen(views); Line(!IsOn(doc) && s1 > 0, $"off: on {IsOn(doc)}, seen {s1}");
+                    Set(doc, false); int s1 = Seen(views); Line(!IsOn(doc) && s1 > 0, $"off: on {IsOn(doc)}, seen {s1}");
                     Update(doc); Line(!IsOn(doc), "off stays off after a build");
                     sw.Start(); Set(doc, true); sw.Stop(); int s2 = Seen(views); double v2 = Vol(); Line(IsOn(doc) && s2 == 0 && Math.Abs(v2 - v0) < 1, $"on in {sw.ElapsedMilliseconds} ms: on {IsOn(doc)}, seen {s2}, volume {v0:0} -> {v2:0} cm³");
                     View made; using (var t = new Transaction(doc, "view")) { t.Start(); var vt = new FilteredElementCollector(doc).OfClass(typeof(ViewFamilyType)).Cast<ViewFamilyType>().First(x => x.ViewFamily == ViewFamily.ThreeDimensional); made = View3D.CreateIsometric(doc, vt.Id); t.Commit(); }
