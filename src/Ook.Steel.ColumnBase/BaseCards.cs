@@ -109,7 +109,7 @@ namespace Ook.Steel.ColumnBase
         {
             if (k == Shape.U) return New(k, 200, 45, 27).Column(290).Plate(205, 115).Corners(155, 62).S.ToSketch();
             var b = New(k, 300, 45, 30).Column(340);
-            if (k == Shape.O) return b.Plate(265, 265, true).Circle(212, 8, 22.5).S.ToSketch();
+            if (k == Shape.O) return b.Plate(265, 265, true).Circle(212, 6, 30).S.ToSketch();
             b.Plate(270, k == Shape.I ? 195 : 270);
             foreach (var i in Sg) foreach (var y in k == Shape.I ? new[] { -135.0, 0, 135 } : new[] { -210.0, 0, 210 }) b.Anchor(i * 212, y);
             if (k == Shape.Q) b.Anchor(0, -212).Anchor(0, 212);
@@ -122,8 +122,8 @@ namespace Ook.Steel.ColumnBase
             if (k == Shape.O)
             {
                 b.Plate(280, 280, true);
-                for (int i = 0; i < 8; i++) { b.S.At(0, 0, 0, 45 * i); b.Rib(149, 115, 190, 0); }
-                b.S.At(); return b.Circle(222, 8, 22.5).S.ToSketch();
+                for (int i = 0; i < 6; i++) { b.S.At(0, 0, 0, 60 * i); b.Rib(149, 115, 190, 0); }
+                b.S.At(); return b.Circle(222, 6, 30).S.ToSketch();
             }
             b.Plate(285, k == Shape.I ? 200 : 285);
             if (k == Shape.I)
@@ -213,7 +213,7 @@ namespace Ook.Steel.ColumnBase
         /// <summary>Shoe: base plate with upright plates, the post is held by bolts through it.</summary>
         static Sketch V5(Shape k)
         {
-            var s = Ground().Floor(200, 160).Plate(-135, 135, -100, 100, 0, 14, Iso.End).Post(k, 28, 320);
+            var s = Ground().Floor(200, 160).Plate(-135, 135, -100, 100, 0, 14, Iso.End).Post(k, 14, 320);
             if (k == Shape.Q)
             {
                 foreach (var j in new[] { -1, 1 }) { double a = j < 0 ? -R - 9 : R; s.Plate(-50, 50, a, a + 9, 14, 150, Iso.Cover).WeldX(-50, 50, j < 0 ? a : a + 9, 14, j * 8, 8); }

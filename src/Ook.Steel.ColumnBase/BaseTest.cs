@@ -88,13 +88,13 @@ namespace Ook.Steel.ColumnBase
                         var q = new ParamSet(rec.Params); q.Set("key", true); q.Set("cage", true); q.Set("cg2", true); type.Evaluate(c, q); rec = Flow.Run(d, type, m, q, rec, type.Title); errs.AddRange(Verify(d, rec, "with key and cage")); Place("rebuild");
                     }
                     // round tube: every shape of the plate, chosen in the window
-                    if (BaseRules.Fields(code, c).Any(f => f.Key == "psh")) foreach (var (n8, sh) in new[] { ("1", ""), ("0", "Round"), ("0", "Octagonal"), ("0", "Square") })
+                    if (BaseRules.Fields(code, c).Any(f => f.Key == "psh")) foreach (var (nk, sh) in new[] { (2, ""), (1, ""), (1, "Octagonal"), (1, "Square"), (0, "Round"), (0, "Octagonal"), (0, "Square") })
                     {
-                        string stage = (n8 == "1" ? "8 anchors " : "4 anchors ") + sh; var rule = new ConnTemplate { Kind = type.Kind, Name = "", Values = new ParamSet(p) { ["n8"] = n8 }, Auto = new HashSet<string>(BaseRules.Fields(code, c).Where(f => f.Kind == FieldKind.Number || f.Key == "psh" && sh == "").Select(f => f.Key)) };
+                        string stage = Builder.Numbers[nk] + " " + sh; var rule = new ConnTemplate { Kind = type.Kind, Name = "", Values = new ParamSet(p) { ["nk"] = Builder.Numbers[nk] }, Auto = new HashSet<string>(BaseRules.Fields(code, c).Where(f => f.Kind == FieldKind.Number || f.Key == "psh" && sh == "").Select(f => f.Key)) };
                         if (sh != "") rule.Values["psh"] = sh; var q = AutoSize.Resolve(rule, type, d, c); q.Remove(Templates.Key); type.Evaluate(c, q);
                         if (Check.Blocking(type.Evaluate(c, q), q) is Check no) { if (c.C.H > 200) errs.Add(stage + ": " + no.Text); continue; }   // 8 anchors do not fit round a thin post
                         rec = Flow.Run(d, type, m, q, rec, type.Title); errs.AddRange(Verify(d, rec, stage)); Place(stage);
-                        var bp = rec.Parts.Select(d.GetElement).OfType<FamilyInstance>().First(f => f.get_Parameter(ShopParams.RoleGuid)?.AsString() == PartRole.End); bool disc = n8 == "1" || sh == "Round"; string size = bp.get_Parameter(ShopParams.SizeGuid)?.AsString() ?? "";
+                        var bp = rec.Parts.Select(d.GetElement).OfType<FamilyInstance>().First(f => f.get_Parameter(ShopParams.RoleGuid)?.AsString() == PartRole.End); bool disc = sh == "" || sh == "Round"; string size = bp.get_Parameter(ShopParams.SizeGuid)?.AsString() ?? "";
                         if (RoundPlateFamily.Is(bp) != disc || size.Contains("Ø") != disc) errs.Add($"{stage}: plate {bp.Symbol.FamilyName}, size '{size}'"); else if (disc) Say($"{name} {stage}: {bp.Symbol.FamilyName}, {size}, {bp.get_Parameter(ShopParams.MassGuid)?.AsValueString()}");
                     }
                     // one angle on every side in turn (V3 with its tick), as chosen in the window

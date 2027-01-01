@@ -2228,6 +2228,10 @@ it presses sideways on the base with => sie drückt seitlich auf den Fuß mit
 The column leans by => Die Stütze ist geneigt um
 a base is made for up to => ein Fuß wird erstellt bis
 Revit could not cut the lower end of the inclined column level. => Revit konnte das untere Ende der geneigten Stütze nicht waagerecht schneiden.
+Number of anchors => Anzahl Anker
+4 anchors => 4 Anker
+6 anchors => 6 Anker
+8 anchors => 8 Anker
 8 anchors instead of 4 => 8 Anker statt 4
 grout => Mörtel
 # beam to beam

@@ -140,7 +140,7 @@ namespace Ook.Steel.ColumnBase
                     else { p.Set("ax", Math.Max(six, C5(H + 2 * near))); p.Set("ay", Math.Max(apart, U.Ceil5(0.6 * B))); }
                     Cover(); break;
                 case "B4": case "B5":
-                    p.Set("nr", H > 500 && B >= 280 ? 3 : 2); p.Set("n8", (c.S == Shape.O || c.S == Shape.Q) && H > 250);
+                    p.Set("nr", H > 500 && B >= 280 ? 3 : 2); if (c.S == Shape.O) p["nk"] = Builder.Numbers[H > 250 ? 1 : 0]; else p.Set("n8", c.S == Shape.Q && H > 250);
                     if (c.S == Shape.O)
                     {
                         p["psh"] = Builder.UsualShape(p); p.Set("ax", Ring(code, c, p));
@@ -170,7 +170,7 @@ namespace Ook.Steel.ColumnBase
             if (Bolted(code)) p["bolt"] = h <= 120 || c.Open && c.B < 90 ? "M12" : "M16";
             if (Angled(code) || code == "V5")
             {
-                int bd = new Builder(code, c, p).BoltDia; double d0 = Detailing.D0(bd), e1 = C5(1.5 * d0), nut = Nut(bd), gap = 10; p.Set("gap", gap); p.Set("nb", c.S == Shape.Q && Wide(code, c) >= 160 ? 2 : c.S == Shape.I ? 2 : 1); p.Set("rows", 1); p.Set("pz", C5(3 * d0));
+                int bd = new Builder(code, c, p).BoltDia; double d0 = Detailing.D0(bd), e1 = C5(1.5 * d0), nut = Nut(bd), gap = code == "V5" ? 0 : 10; p.Set("gap", gap); p.Set("nb", c.S == Shape.Q && Wide(code, c) >= 160 ? 2 : c.S == Shape.I ? 2 : 1); p.Set("rows", 1); p.Set("pz", C5(3 * d0));
                 if (c.S == Shape.I) p.Set("pb", c.Tw + 2 * (c.R + nut + 1) > 1.0 * Math.Min(c.B, 60) ? C5(c.Tw + 2 * (c.R + nut + 1)) : Math.Min(C5(0.55 * c.B), C5(c.B - 3 * d0))); else p.Set("pb", C5(3 * d0));
                 if (c.S == Shape.I) p.Set("pb", Math.Max(p.D("pb"), C5(c.Tw + 2 * (c.R + nut + 1))));
                 p.Set("gb", c.S == Shape.U ? Math.Max(Math.Ceiling(c.R + nut + 1), Math.Min(C5((c.B - c.Tw) * 0.5), Math.Floor(c.B - c.Tw - 1.5 * d0))) : 0);
@@ -190,7 +190,7 @@ namespace Ook.Steel.ColumnBase
                 }
                 else
                 {
-                    bool q = c.S == Shape.Q; p.Set("rows", 2); p.Set("nb", !q ? 1 : c.H >= 160 ? 2 : 1); p.Set("zb", gap + e1); p.Set("hu", gap + 2 * e1 + p.D("pz"));
+                    bool q = c.S == Shape.Q; p.Set("rows", 2); p.Set("nb", !q ? 1 : c.H >= 160 ? 2 : 1); kr = (int)Detailing.DefaultLeg(p.D("tu"), tp); double zb = Math.Max(gap + e1, C5(kr + nut + 1)); p.Set("zb", zb); p.Set("hu", zb + e1 + p.D("pz"));
                     p.Set("wu", q ? c.H - 2 * Math.Ceiling(c.Cr) : Math.Floor((c.H - 2 * (c.Tf + c.R) - 6) / 5) * 5); p.Set("wu", Math.Max(p.D("wu"), Math.Min(2 * e1, c.H)));
                     double tu = p.D("tu"); kr = (int)Detailing.DefaultLeg(tu, tp); p.Set("kfr", kr); p.Set("ax", Math.Max(8 * d, H + 2 * C5(w + 8))); p.Set("ay", Math.Max(8 * d, C5(0.6 * B))); p.Set("oy", C5(tu + kr + 10)); if (!q) Cover();
                     if (q && B / 2 + p.D("oy") < edge) p.Set("oy", C5(edge - B / 2));
@@ -213,13 +213,13 @@ namespace Ook.Steel.ColumnBase
         }
         /// <summary>Usual distance from an anchor to the plate edge.</summary>
         static double UsualEdge(Builder x) => C5(1.5 * Math.Max(C5(1.5 * x.Hole), C5(x.Washer + 3)));
-        /// <summary>Usual circle of the anchors round a tube (B4, B5) for the anchors and ribs that are chosen: clear of the column and the ribs, anchors 6d apart, their lower plates
-        /// clear of each other. Eight need a much larger circle than four.</summary>
+        /// <summary>Usual circle of the anchors round a tube (B4, B5) for the anchors and ribs that are chosen: clear of the column and the ribs, anchors 6d apart (six: the full distance for the usual depth, 8d), their lower plates
+        /// clear of each other. Six and eight need a larger circle than four.</summary>
         static double Ring(string code, Sec c, ParamSet p)
         {
-            var x = new Builder(code, c, p); double w = x.Washer, step = Math.PI / x.Count, res = Math.Max(c.H + 2 * C5(w + x.Kf + 5), C5(6 * x.Dia) / Math.Sin(step)), end = x.An.End;
+            var x = new Builder(code, c, p); double w = x.Washer, step = Math.PI / x.Count, res = Math.Max(c.H + 2 * C5(w + x.Kf + 5), C5(x.Count == 6 ? Math.Max(6.0 * x.Dia, AnchorRules.Spacing(x.Kind, x.Dia, AnchorRules.Depth(x.Kind, x.Dia))) : 6 * x.Dia) / Math.Sin(step)), end = x.An.End;
             if (code == "B5") res = Math.Max(res, 2 * (p.D("tr") / 2 + x.Kr + w + 3) / Math.Sin(step));
-            if (x.Kind == AnchorKind.Plate) res = Math.Max(res, x.Count == 8 ? 2 * ((end / 2 + 2.6 / Math.Cos(step)) / Math.Tan(step) + end / 2) : (end + 5) * Math.Sqrt(2));
+            if (x.Kind == AnchorKind.Plate) res = Math.Max(res, x.Count > 4 ? 2 * ((end / 2 + 2.6 / Math.Cos(step)) / Math.Tan(step) + end / 2) : (end + 5) * Math.Sqrt(2));
             res = C5(res); if (!x.Drilled) while (Gap(c, res / 2 * Math.Cos(step), res / 2 * Math.Sin(step), w) < x.Kf + 3) res += 5;
             return res;
         }
@@ -282,7 +282,7 @@ namespace Ook.Steel.ColumnBase
             {
                 var sizes = (PostOnly(code) ? new[] { 10, 12, 16, 20 } : new[] { 16, 20, 24, 27, 30, 36, 42, 48, 56, 64 }).Select(x => "M" + x).ToList();
                 Pick("Anchors", "anc", "Anchor size", sizes, "d"); Pick("Anchors", "akind", "Anchor type", (PostOnly(code) ? Enumerable.Reverse(Builder.Kinds) : Builder.Kinds.Take(3)).ToList());
-                if (code == "B4" || code == "B5") { if (c.Open) Count("Anchors", "nr", "Anchor rows across"); else { Tick("Anchors", "n8", "8 anchors instead of 4"); L[L.Count - 1].Redraw = true; } }
+                if (code == "B4" || code == "B5") { if (c.Open) Count("Anchors", "nr", "Anchor rows across"); else if (c.S == Shape.O) Pick("Anchors", "nk", "Number of anchors", Builder.Numbers.ToList()).Redraw = true; else { Tick("Anchors", "n8", "8 anchors instead of 4"); L[L.Count - 1].Redraw = true; } }
                 if (code == "B7" && i) Count("Anchors", "nc", "Anchors in one chair");
                 if (Angled(code)) { Count("Anchors", "na", "Anchors in one angle"); if (code == "V3") L[L.Count - 1].Follow = p => p.B("one") ? One("na") : null; F("Anchors", "ay", "Anchor spacing", "s2"); if (code != "V6" || !q) F("Anchors", "ga", "Anchor to the post", "a1"); else F("Anchors", "gt", "Anchor line from the post side", "a1"); if (code == "V6" && q) F("Anchors", "ea", "Anchor to the end of the angle", "e1"); }
                 else
@@ -328,6 +328,7 @@ namespace Ook.Steel.ColumnBase
 
         public static List<Check> Evaluate(string code, BaseData b, ParamSet p)
         {
+            if (b.C.S == Shape.O && (code == "B4" || code == "B5") && p.S("nk") == "") p["nk"] = Builder.Numbers[p.B("n8") ? 2 : 0];   // a base from before the choice of 4, 6 or 8
             var L = new List<Check>(); var c = b.C; var x = Of(code, b, p); var l = x.Make(); bool welds = p.B("welds"), plate = HasBase(code), q = c.S == Shape.Q; int d = x.Dia; var a = x.An; double tp = p.D("tp"), hole = x.Hole, w = x.Washer, hef = p.D("hef"), kf = welds ? x.Kf : 0, kr = welds ? x.Kr : 0;
             Check Rule(bool ok, Severity s, string t) { var k = Check.Rule(ok, s, t); L.Add(k); return k; }
             p["info_members"] = b.Name; if (plate || code == "V1") { p.Set("bl", Math.Round(x.PlateL, 2)); p.Set("bw", Math.Round(x.PlateW, 2)); }

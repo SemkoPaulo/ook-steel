@@ -22,9 +22,9 @@ namespace Ook.Steel.ColumnBase
 
         public static IList<(string name, Sketch sketch)> Of(string code, BaseData b, ParamSet now = null)
         {
-            // now: the choices in the window (one angle or two, its side, four or eight anchors, the shape of the plate); the sizes stay the usual ones
+            // now: the choices in the window (one angle or two, its side, the number of anchors, the shape of the plate); the sizes stay the usual ones
             b = b ?? Typical(code); bool one = code == "V3" && now?.B("one") == true; string face = now?.S("face"); if (code == "V4" || code == "V6" || one) { if (string.IsNullOrEmpty(face)) face = b.Side0 ?? b.Sides[0]; face = b.Plan().Nearest(face); b = b.Facing(face); } else face = null;
-            var p = BaseRules.Defaults(code, b, one); if (face != null) p["face"] = face; if (now != null) foreach (var k in new[] { "n8", "psh" }) if (p.ContainsKey(k) && now.ContainsKey(k)) p[k] = now[k];
+            var p = BaseRules.Defaults(code, b, one); if (face != null) p["face"] = face; if (now != null) foreach (var k in new[] { "n8", "nk", "psh" }) if (p.ContainsKey(k) && now.ContainsKey(k)) p[k] = now[k];
             if (now != null) for (int i = 0; i < 3; i++) foreach (var f in BaseRules.Fields(code, b).Where(f => f.Follow != null && new[] { "ax", "ex", "tr" }.Contains(f.Key))) if (f.Follow(p) is string v) p[f.Key] = v;
             var x = BaseRules.Of(code, b, p); var l = x.Make(); var fields = BaseRules.Fields(code, b);
             var syms = fields.Where(f => f.Sym != "" && f.Applies(fields, p)).GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.First().Sym);
@@ -121,6 +121,8 @@ namespace Ook.Steel.ColumnBase
                 var up = L.Plates.FirstOrDefault(q => q.Id == "up0"); if (up != null) { H(Px(-up.L / 2), Px(up.L / 2), low + 36, "wu", low); T(Px(-up.L / 2 + 4), Py(up.O.Y - up.N.Y * -up.T / 2), left - 14, low - 8, "tu"); }
                 var trav = L.Plates.FirstOrDefault(q => q.Id == "trav0"); if (trav != null) T(Px(-trav.L / 2 + 6), Py(trav.P(0, 0, trav.T / 2).Y), left - 12, Py(0) + 14, "tv");
                 var rib = L.Plates.FirstOrDefault(q => q.Role == Role.Rib && q.Id != "rib0") ?? L.Plates.FirstOrDefault(q => q.Role == Role.Rib);
+                // round a tube: the rib nearest to the label, so that its line does not run across the section
+                if (X.Circle && rib != null) rib = L.Plates.Where(q => q.Role == Role.Rib).OrderBy(q => { var m = q.P(q.L * 0.7, 0, q.T / 2); return Math.Pow(Px(m.X) - left, 2) + Math.Pow(Py(m.Y) - low, 2); }).First();
                 if (rib != null) { var m = rib.P(rib.L * 0.7, 0, rib.T / 2); T(Px(m.X), Py(m.Y), left - 12, low - 14, "tr"); }
                 if (Code == "B6") { double ax = P.D("ax") / 2; H(Px(ax - P.D("rx")), Px(ax), low + 34, "rx", low); }
                 if (Code == "B7") { var an = L.Anchors.First(q => q.P.X > 0 && Math.Abs(q.P.Y) <= Hy); double y = L.Anchors.Where(q => q.P.X > Hx).Max(q => q.P.Y); V(right + 14, Py(y + P.D("rx")), Py(y), "rx", right); }
