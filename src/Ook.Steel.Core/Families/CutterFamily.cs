@@ -39,8 +39,9 @@ namespace Ook.Steel.Core.Families
         /// <summary>From small to large: plates, flanges and webs of beam ends, column tops.</summary>
         static readonly Box[] Boxes = { new Box(300, 60, 150), new Box(300, 300, 150), new Box(600, 300, 300), new Box(1200, 600, 600) };
 
-        /// <summary>Room round the part that is cut off, mm.</summary>
-        internal const double Spare = 10;
+        /// <summary>Room round the part that is cut off, mm. The void is as small as it can be (Pavel 2027-01-01): Least is tried first, Spare when a
+        /// round or rolled face stood out of its own triangles and something was left.</summary>
+        internal const double Least = 2, Spare = 10;
 
         /// <summary>The smallest void that takes a part of this size and is ready in the project or on this computer; null: only the largest one.</summary>
         internal static Box Pick(double l, double w, double h) =>

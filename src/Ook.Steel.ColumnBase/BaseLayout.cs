@@ -75,7 +75,7 @@ namespace Ook.Steel.ColumnBase
         public string PlateShape => !HasShape ? Shapes[2] : Shapes.Contains(P.S("psh")) ? P.S("psh") : UsualShape(P);
         /// <summary>Distance of an anchor from the axis towards the nearest edge, as a part of the radius of the circle: a disc has its edge before every anchor, an
         /// octagon with 4 anchors a side.</summary>
-        double CircleK => PlateShape == Shapes[0] || PlateShape == Shapes[1] && Count == 4 ? 1 : Math.Cos(Math.PI / Count);
+        public double CircleK => PlateShape == Shapes[0] || PlateShape == Shapes[1] && Count == 4 ? 1 : Math.Cos(Math.PI / Count);
         /// <summary>Anchors on a circle: in steps of 0.05 mm, so that the length does not change when its parts are read from the window with two decimals.</summary>
         public double PlateL => Circle ? Math.Round(((Code == "B7" ? D("ax") : D("ax") * CircleK) + 2 * D("ex")) * 20) / 20 : Modes(Code, C.S).x == 'A' ? D("ax") + 2 * D("ex") : C.H + 2 * D("ox");
         public double PlateW => Circle ? PlateL : Modes(Code, C.S).y == 'A' ? (Code == "B5" && C.S == Shape.Q && P.B("n8") || Code == "B7" && C.S == Shape.Q ? D("ax") - C.H + C.B : Code == "B7" && P.I("nc") < 2 ? 0 : D("ay")) + 2 * D("ey") : (C.S == Shape.O ? C.H : C.B) + 2 * D("oy");

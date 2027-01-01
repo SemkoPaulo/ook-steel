@@ -72,7 +72,18 @@ namespace Ook.Steel.ColumnBase
                 if (bp != null)
                 {
                     H(left, right, low + 20, "bl", low); V(right + 42, top, low, "bw", right);
-                    if (xs.Count > 0 && Has("ex")) H(left, Px(xs[0]), top - 12, "ex", top); else H(left, Px(-Hx), top - 12, "ox", top);
+                    if (xs.Count > 0 && Has("ex")) {
+                        // a disc has the same distance all round: shown where the circle of the anchors is nearest to the side
+                        bool ring = X.Circle && Code != "B7"; if (ring && X.CircleK > 0.999) H(left, Px(P.D("shx") - P.D("ax") / 2), top - 12, "ex", Py(P.D("shy")));
+                        else H(left, Px(xs[0]), top - 12, "ex", ring ? Py(L.At.Where(q => Math.Abs(q.x - xs[0]) < 0.1).Max(q => q.y)) : top);
+                    }
+                    else H(left, Px(-Hx), top - 12, "ox", top);
+                    if (X.Circle && Code != "B7")
+                    {
+                        // the circle of the anchors with its diameter at the right, e1 from the plate edge to an anchor itself
+                        double r = k * P.D("ax") / 2; var pt = Sketch.Ngon(Px(P.D("shx")), Py(P.D("shy")), r, 72); for (int i = 0; i < 72; i += 2) { int j = 2 * i, n = (j + 2) % 144; S.Line(pt[j], pt[j + 1], pt[n], pt[n + 1], Sketch.Bolt, 1); }
+                        V(right + 24, Py(P.D("shy")) - r, Py(P.D("shy")) + r, "ax", Px(P.D("shx")));
+                    }
                     if (Has("ax")) { if (X.Circle) H(Px(-P.D("ax") / 2), Px(P.D("ax") / 2), top - 28, "ax", Py(0)); else if (xs.Count > 0) H(Px(xs[0]), Px(xs[xs.Count - 1]), top - (Has("ox") ? 26 : 12), "ax", top); }
                     if (ys.Count > 0 && Has("ey")) V(right + 14, top, Py(ys[ys.Count - 1]), "ey", right); else V(right + 14, top, Py(Hy), "oy", right);
                     if (ys.Count > 1) V(right + (Has("oy") ? 28 : 14), Py(ys[ys.Count - 1]), Py(ys[0]), "ay", right);
