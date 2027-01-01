@@ -794,7 +794,7 @@ NOT run: v128 in Revit 2022 with a model (only BreakLineFix), 2023–2026; panel
 - Slope up to 30° and 45° in plan for G1, G4 and G8; all other types level and square.
 - Ends of the members: `MemberEnds`, at most 250 mm longer, along the axis only; every end keeps its old state, a main end needed by two joints is handed over when one of them goes.
 - Revit test: `BeamBeamTest [codes=] [min=] [samples]` draws its own members far from the model and rolls back; `BeamBeamTest fields` tries the rules of the dimensions window (UiFields alone finds few pairs of beams). Then a look at the samples.
-### Purlins on a beam (Pavel 2026-12-31 09:11 "do it, the rib off by default"), not run in Revit yet
+### Purlins on a beam (Pavel 2026-12-31 09:11 "do it, the rib off by default")
 - New types L4 (angle, web bolted: channels and tubes, the usual one), L5 (upright plate with a rib: deep channels, steep roofs), L6 (plate under the purlin, or two plates at its sides when it lies right on the beam: tubes, I sections). L1, L2 and Q4 now take purlins too; Q4 also welds a tube to an I beam. Third tab "Purlins" in the subtype window. Files `PurlinLayout`, `PurlinRules`, `PurlinCards`.
 - Two purlins that meet over the beam are found by themselves and give the joint variant of L4 to L6 (L2 for I sections); not a separate type.
 - Slope of the main beam up to 30°, the purlin square to it and turned with it (Cross-Section Rotation in Revit). A purlin that stands plumb on a sloped rafter is refused with that hint (`PurlinRules.Flat`, all lying types except Q7): the plugin never turns members.
@@ -803,3 +803,10 @@ NOT run: v128 in Revit 2022 with a model (only BreakLineFix), 2023–2026; panel
 - A purlin that ends on the beam is lengthened to the edge of its flange (`RunOut`, at most 250 mm).
 - Left out: tie rods, thin cold formed Z and C sections.
 - `tools/JointCheck purlins x.html` draws the cards; `BeamBeamTest codes=L4,L5,L6,L1,L2,Q4` checks them in Revit, on a slope too.
+### Beam to beam, first run in Revit 2027 (2027-01-01, model "test 27"): what had to change
+- Angles on a sloped rafter: `Place.Angle` also turns the section by the tilt of its legs (the plane of the host gives only its direction).
+- Bolts in tapered flanges (channels, old I sections): `Place.BoltEitherWay` takes the face under the head, else the face at the other end, else a reference plane.
+- Groove welds of Q1 sit on the face of the main member, not on the beam end: on the end Revit slid them along the cut.
+- A column end that was moved and then cut (Q5 with a post) is read from its level and old offset (`MemberEnds.Drawn`), its geometry no longer shows it.
+- The test itself: sections are tried out before the members are drawn, joins are off while members are moved, 1 mm is allowed for the gap Revit leaves at joined ends. Small posts are made from the column template of Revit (`TestPost`); `framed` takes upright beams instead. `BeamBeamTest` and `BaseTest` run only in a model with "test" in its name.
+- Q5: the groove weld is a bead on top of the mitred seam, Q1 with equal tubes has a wider gap at the rounded corner; the test accepts both, only there.

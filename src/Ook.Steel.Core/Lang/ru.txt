@@ -2431,7 +2431,7 @@ The flanges of the main beam are too narrow for bolts inside them. Use G1 or G4.
 The tops of the beams have to be level: here => Верх балок должен быть в одном уровне: здесь разница
 mm apart. => мм.
 The lower flanges nearly meet: no room to weld. Use M2. => Нижние полки почти совпадают: нет места для сварки. Используйте M2.
-No room for a seat under the beam: it is nearly as deep as the main beam. => Под балкой нет места для столика: она почти такой же высоты, как главная.
+No room for a seat under the beam: it needs 90 mm above the lower flange of the main beam. => Под балкой нет места для столика: над нижней полкой главной балки нужно 90 мм.
 The beams have to touch with their flanges. => Балки должны касаться полками.
 The secondary beam has to hang under the main one. => Второстепенная балка должна висеть под главной.
 The secondary beam has to lie on the main one. => Второстепенная балка должна лежать на главной.
@@ -2599,3 +2599,5 @@ Move the beam to get a usual thickness => Сдвиньте балку, чтоб�
 Weld leg, angle => Катет шва, уголок
 steep or deep: the rib holds the purlin upright => крутой скат или высокий прогон: ребро не даёт ему завалиться
 the usual joint of channel purlins: one angle, bolts in the web => обычный узел прогонов из швеллера: один уголок, болты в стенке
+The beams are shop-welded to each other: they ship as one piece. Make the welds Site if they ship separately. => Балки сварены между собой заводскими швами: они отправляются одной маркой. Сделайте швы монтажными, если они отправляются отдельно.
+Tapered beam flanges: put square taper washers (DIN 435) under the bolt heads inside the beam; they are not modelled => Полки балки с уклоном: под головки болтов внутри балки поставьте косые шайбы (DIN 435); в модели их нет

@@ -2419,7 +2419,7 @@ The flanges of the main beam are too narrow for bolts inside them. Use G1 or G4.
 The tops of the beams have to be level: here => Góra belek musi być na jednym poziomie: tu
 mm apart. => mm różnicy.
 The lower flanges nearly meet: no room to weld. Use M2. => Dolne półki prawie się stykają: brak miejsca na spawanie. Użyj M2.
-No room for a seat under the beam: it is nearly as deep as the main beam. => Brak miejsca na stolik pod belką: jest prawie tak wysoka jak główna.
+No room for a seat under the beam: it needs 90 mm above the lower flange of the main beam. => Brak miejsca na stolik pod belką: potrzeba 90 mm nad dolnym pasem belki głównej.
 The beams have to touch with their flanges. => Belki muszą stykać się półkami.
 The secondary beam has to hang under the main one. => Belka drugorzędna musi wisieć pod główną.
 The secondary beam has to lie on the main one. => Belka drugorzędna musi leżeć na głównej.
@@ -2587,3 +2587,5 @@ Move the beam to get a usual thickness => Przesuń belkę, aby uzyskać typową 
 Weld leg, angle => Ramię spoiny, kątownik
 steep or deep: the rib holds the purlin upright => stromy dach lub wysoka płatew: żebro utrzymuje ją pionowo
 the usual joint of channel purlins: one angle, bolts in the web => typowe połączenie płatwi z ceowników: jeden kątownik, śruby w środniku
+The beams are shop-welded to each other: they ship as one piece. Make the welds Site if they ship separately. => Belki są przyspawane do siebie w warsztacie: wysyłane jako jeden element. Ustaw spoiny jako montażowe, jeśli są wysyłane osobno.
+Tapered beam flanges: put square taper washers (DIN 435) under the bolt heads inside the beam; they are not modelled => Pasy belki ze skosem: pod łby śrub wewnątrz belki daj podkładki klinowe (DIN 435); nie są modelowane

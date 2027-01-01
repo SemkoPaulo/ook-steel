@@ -70,7 +70,7 @@ namespace Ook.Steel.BeamBeam
                 if (big < 16) big = 16; foreach (var d in Dias.Where(v => v <= big && v >= 12))
                 {
                     double d0 = Detailing.D0(d), nut = JBuilder.Nut(d), e = C5(1.5 * d0); p["bolt"] = "M" + d; p["tp"] = Plate(Math.Max(10, 0.6 * d)); p["tst"] = Plate(Math.Max(8, 0.8 * p.D("tp"))); p.Set("kf", Detailing.DefaultLeg(Math.Min(p.D("tp"), p.D("tst")), wall));
-                    double lo = Math.Ceiling(Math.Max(lift + fl, p.D("kf") + 2) + nut), hi = lift + hv - fl - nut, span = hi - lo, p2 = Math.Max(C5(2.4 * d0), Math.Min(C5(0.42 * hv), Math.Floor(span / 5) * 5)), clear = p.D("tst") + 2 * (nut + p.D("kf") + 3);
+                    double lo = Math.Ceiling(Math.Max(lift + fl, p.D("kf") + 2) + nut), hi = lift + hv - fl - nut, span = hi - lo, p2 = Math.Max(C5(2.4 * d0), Math.Floor(Math.Min(Math.Min(C5(0.42 * hv), span), 14 * Math.Min(c.Tw, p.D("tp"))) / 5) * 5), clear = p.D("tst") + 2 * (nut + p.D("kf") + 3);
                     p.Set("rows", 2); p.Set("p2", p2); p.Set("wb", Math.Max(lo, Math.Min(C5(lo + (span - p2) / 2), Math.Floor(hi - p2)))); p.Set("e1", C5(1.5 * d0)); p.Set("e2", e); p.Set("nb", two ? 1 : 2); p.Set("p1", C5(Math.Max(3 * d0, clear))); p.Set("eb", C5(Math.Max(1.5 * d0, (clear - 10) / 2)));
                     double hp = p.D("wb") + p2 + p.D("e1"); if (hp > lift + hv) { hp = Math.Floor(lift + hv); p.Set("e1", hp - p.D("wb") - p2); } p.Set("hs", Math.Floor((hp - 10) / 5) * 5); p.Set("bg", Math.Min(C5(0.55 * hp), 14 * p.D("tst")));
                     double half = (two ? 5 + p.D("eb") : p.D("p1") / 2) + e; if (span >= p2 && half <= x.FlatX && p.D("e1") >= 1.3 * d0) break;

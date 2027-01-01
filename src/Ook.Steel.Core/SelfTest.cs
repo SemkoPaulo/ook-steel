@@ -838,7 +838,7 @@ namespace Ook.Steel.Core
                 // a fillet is probed at a quarter of its leg: at a beam sloped by 30° the simple triangle opens by leg / 4 · tan 30° there (legs over 17 mm)
                 double root = Math.Max(rec.Members.Any(m => tubes.Contains(m)) ? 4 : 2.5, butt ? 0 : 0.58 * U.Mm(dz));      // a plate beside the axis of a round tube leaves a wedge at its far side
                 if (g1 <= root && g <= (butt ? Math.Max(2.5, 0.3 * U.Mm(2 * dy)) : root)) continue;
-                string msg = $"{stage}: {N(w)} (L {U.F(U.Mm(len))}) stands {(g > 900 ? "over 40" : U.F(g))} mm off the part it welds";
+                string msg = $"{stage}: {N(w)} (L {U.F(U.Mm(len))}) stands {(g > 900 ? "over 40" : U.F(g))} mm off the part it welds (faces {U.F(g1)} / {U.F(g2)})";
                 errs.Add(msg);
                 string V(XYZ q) => $"({q.X:F2} {q.Y:F2} {q.Z:F2})";
                 Log.Write($"TEST weld {Ids.Value(w.Id)}: at ({U.F(U.Mm(tr.Origin.X) % 100000)} {U.F(U.Mm(tr.Origin.Y) % 100000)} {U.F(U.Mm(tr.Origin.Z))}), along {V(x)}, legs {V(y)} {V(z)}, gaps {U.F(g1)} / {U.F(g2)}");

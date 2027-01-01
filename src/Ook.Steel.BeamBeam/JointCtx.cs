@@ -67,7 +67,7 @@ namespace Ook.Steel.BeamBeam
             var e = (Element)m.Src; if (e.get_BoundingBox(null) == null || !(((Element)s.Src).get_BoundingBox(null) is BoundingBoxXYZ bs)) return null; var pad = new XYZ(1, 1, 1) * U.Ft(Pairs.ReachMm + 100); var parts = Measure.Of(doc, "parts", () => Pairs.Parts(doc));
             // near the secondary beam, which is as good as near the joint: the exact test follows
             foreach (var x in new FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_StructuralFraming).WhereElementIsNotElementType().WherePasses(new BoundingBoxIntersectsFilter(new Outline(bs.Min - pad, bs.Max + pad))).Where(q => q.Id != e.Id && q.Id != ((Element)s.Src).Id && !parts.Contains(Ids.Value(q.Id))))
-                try { var c = Read(x); if (JointGeo.Opposite(m, s, c, over)) return c; } catch (OokException) { } catch (Exception ex) { Log.Write("Opposite beam " + Ids.Value(x.Id) + ": " + ex.Message); }
+                try { var c = Read(x); if (JointGeo.Opposite(m, s, c, over)) return c; if (Math.Abs(c.A.Dot(s.A)) > 0.999) Log.Write($"Not the opposite beam of {Ids.Value(((Element)s.Src).Id)}: {Ids.Value(x.Id)} at {U.F(c.P.X)},{U.F(c.P.Y)},{U.F(c.P.Z)} {U.F(c.T0)}..{U.F(c.T1)}; that one at {U.F(s.P.X)},{U.F(s.P.Y)},{U.F(s.P.Z)} {U.F(s.T0)}..{U.F(s.T1)}"); } catch (OokException) { } catch (Exception ex) { Log.Write("Opposite beam " + Ids.Value(x.Id) + ": " + ex.Message); }
             return null;
         }
     }

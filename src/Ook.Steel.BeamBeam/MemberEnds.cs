@@ -44,6 +44,8 @@ namespace Ook.Steel.BeamBeam
         {
             var fi = (FamilyInstance)e; var axis = Section.AxisOf(e, out var o, out _); double sg = end == 1 ? 1 : -1; var h = Holder(e.Document, e.Id, end)?.state; double moved = h?.Mode == "curve" || h?.Mode == "offset" ? h.Moved : 0;
             if (Curve(e) is Line ln) { double ext = Math.Max(0, h?.Mode == "ext" ? h.Was : Ext(fi, end)?.AsDouble() ?? 0); return (ln.GetEndPoint(end) - o).DotProduct(axis) + sg * (ext - moved); }
+            // a column end that the joint has moved and then cut (mitred corner) no longer shows where it stood: its level and old offset do
+            if (h?.Mode == "offset" && Math.Abs(axis.Z) > 0.99 && e.get_Parameter(end == 0 ? BuiltInParameter.FAMILY_BASE_LEVEL_PARAM : BuiltInParameter.FAMILY_TOP_LEVEL_PARAM)?.AsElementId() is ElementId lid && e.Document.GetElement(lid) is Level lv) return (lv.ProjectElevation + h.Was - o.Z) / axis.Z;
             return Real(e, end) - sg * moved;
         }
         /// <summary>Where the steel ends now, along the axis from its origin (feet).</summary>

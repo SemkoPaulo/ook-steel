@@ -522,7 +522,8 @@ namespace Ook.Steel.Core
             for (int i = members.Count - 1; i >= 0; i--) label[Find(members[i].Id)] = MemberMark(members[i], i == 0);
             var roots = members.Select(m => Find(m.Id)).ToList();
             if (roots.Distinct().Count() < roots.Count)
-                notes.Add(new Check(Severity.Warning, "The beam is shop-welded to the column: they ship as one piece. Make the beam welds Site if the beam ships separately."));
+                notes.Add(new Check(Severity.Warning, Pairs.IsColumn(members[0]) ? "The beam is shop-welded to the column: they ship as one piece. Make the beam welds Site if the beam ships separately."
+                    : "The beams are shop-welded to each other: they ship as one piece. Make the welds Site if they ship separately."));
 
             var cage = new HashSet<ElementId>(ConnectionStore.Split(rec.State.S(CageKey)));
             int nLoose = 0, nSite = 0; var perMark = new Dictionary<string, int>();

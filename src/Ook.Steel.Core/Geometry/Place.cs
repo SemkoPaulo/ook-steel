@@ -355,12 +355,13 @@ namespace Ook.Steel.Core.Geometry
         /// (= clamped package thickness); "Bolt Length" is the real bolt length. The holes are cut after the build (BoltHoles).
         /// blind: a bolt type without the nut; the host face is then the inner side of the tube wall, the normal n points into the tube.
         /// The position is checked and corrected for all bolts of the connection together (Settle): one regeneration instead of one per bolt.</summary>
+        /// <remarks>plate null: the bolt stands on a reference plane of its own.</remarks>
         public static FamilyInstance Bolt(Document doc, Element plate, XYZ p, XYZ n, XYZ refDir, int dMm, double gripMm, double nominalMm, bool blind = false)
         {
             var sym = blind ? BlindBolt.Type(doc, dMm) : FamilyService.BoltType(doc, dMm, nominalMm);
-            var face = GeoUtil.FaceAt(plate, n, p, Core.U.Ft(2)) ?? throw new OokException("Plate face for bolts not found.");
-            var loc = p - n * (p - face.Origin).DotProduct(n);
-            var fi = doc.Create.NewFamilyInstance(face.Ref, loc, refDir, sym);
+            var face = plate == null ? null : GeoUtil.FaceAt(plate, n, p, Core.U.Ft(2)) ?? throw new OokException("Plate face for bolts not found.");
+            var loc = face == null ? p : p - n * (p - face.Origin).DotProduct(n);
+            var fi = doc.Create.NewFamilyInstance(face == null ? NewWorkPlane(doc, p, refDir, n.CrossProduct(refDir)).GetReference() : face.Ref, loc, refDir, sym);
             var pg = ParamNames.Get(fi, ParamNames.Grip); var pl = ParamNames.Get(fi, ParamNames.BoltLength);
             FamilyService.Name(sym, blind ? "Hollo-Bolt" : "EN ISO 4014", Lang.T(blind ? "Blind bolt" : "Bolt") + " M" + dMm, fi);
             if (pg == null || pl == null) throw new OokException("The bolt family in the project is not the one of the plugin: " + sym.FamilyName);
@@ -371,6 +372,15 @@ namespace Ook.Steel.Core.Geometry
             ParamNames.Get(fi, ParamNames.BoltMass)?.Set(blind ? (0.866 * Ty("s") * Ty("s") * Ty("k") + Math.PI / 4 * dMm * dMm * nominalMm) * 7.85e-6 : ShopParams.BoltKg(sym, dMm, nominalMm));
             _bolts.Add(new Set { Bolt = fi, At = loc, N = n, U = refDir, Want = gripMm + Ty("h") + Ty("k") });   // washer and head beyond the far face
             return fi;
+        }
+
+        /// <summary>A bolt through member flanges whose inner sides may be tapered: no face square to the bolt there. Then it goes in from the other end (nut and head change
+        /// places), and where that side is tapered too it stands on a reference plane. others: what the far end may rest on.</summary>
+        public static FamilyInstance BoltEitherWay(Document doc, Element host, IEnumerable<Element> others, XYZ p, XYZ n, XYZ refDir, int dMm, double gripMm, double nominalMm)
+        {
+            if (GeoUtil.FaceAt(host, n, p, Core.U.Ft(2)) != null) return Bolt(doc, host, p, n, refDir, dMm, gripMm, nominalMm);
+            var q = p - n * Core.U.Ft(gripMm); var far = others.FirstOrDefault(e => GeoUtil.FaceAt(e, -n, q, Core.U.Ft(1)) != null);
+            return far != null ? Bolt(doc, far, q, -n, refDir, dMm, gripMm, nominalMm) : Bolt(doc, null, p, n, refDir, dMm, gripMm, nominalMm);
         }
 
         /// <summary>Anchor set hosted on the upper face of a base plate, chair or angle (outward normal n) at p. below: from that face down to the lower end of the
@@ -542,17 +552,23 @@ namespace Ook.Steel.Core.Geometry
             var rot = fi.get_Parameter(BuiltInParameter.STRUCTURAL_BEND_DIR_ANGLE);
             double half = Core.U.Ft(Math.Max(1, lengthMm / 4)), tp = Core.U.Ft(a.T / 2);
             var tried = new List<string>();
+            // legs that are not level and plumb (an angle on a sloped rafter): the section has to be turned by the slope too, which way depends on the line
+            double tilt = 0;
+            if (Math.Abs(axis.Z) < 0.7) { var up = (XYZ.BasisZ - axis * axis.Z).Normalize(); tilt = Math.Atan2(up.CrossProduct(dirA).DotProduct(axis), up.DotProduct(dirA)); tilt -= Math.PI / 2 * Math.Round(tilt / (Math.PI / 2)); if (Math.Abs(tilt) < 0.002) tilt = 0; }
+            double tol = tilt == 0 ? 1 : 0.3;
             for (int flip = 0; flip < 2; flip++)
             {
                 if (flip == 1) { ((LocationCurve)fi.Location).Curve = Line.CreateBound(p1, p0); doc.Regenerate(); }
-                for (int k = 0; k < 4; k++)
+                for (int k = 0; k < (tilt == 0 ? 4 : 8); k++)
                 {
-                    if (rot != null && !rot.IsReadOnly) { rot.Set(k * Math.PI / 2); doc.Regenerate(); }
+                    double turn = k * Math.PI / 2 + (k < 4 ? tilt : -tilt); if (turn > Math.PI) turn -= 2 * Math.PI;   // Revit takes less than 360° only
+                    double deg = turn * 180 / Math.PI;
+                    if (rot != null && !rot.IsReadOnly) { rot.Set(turn); doc.Regenerate(); }
                     else if (k > 0) break;
                     var (mn, mx) = GeoUtil.Extents(fi, heel, axis, dirA, dirB);
                     double eu = Core.U.Mm(mx[0] - mn[0]), ea = Core.U.Mm(mx[1] - mn[1]), eb = Core.U.Mm(mx[2] - mn[2]);
-                    tried.Add($"{flip}/{k * 90}: {Core.U.F(eu)}×{Core.U.F(ea)}×{Core.U.F(eb)}");
-                    if (Math.Abs(ea - a.A) > 1 || Math.Abs(eb - a.B) > 1) continue;
+                    tried.Add($"{flip}/{Core.U.F(deg)}: {Core.U.F(eu)}×{Core.U.F(ea)}×{Core.U.F(eb)}");
+                    if (Math.Abs(ea - a.A) > tol || Math.Abs(eb - a.B) > tol) continue;
                     var mid = heel + axis * ((mn[0] + mx[0]) / 2);
                     bool heelFull = Inside(fi, mid + dirA * (mn[1] + tp) + dirB * (mn[2] + tp), axis, half);
                     bool farEmpty = !Inside(fi, mid + dirA * (mx[1] - tp) + dirB * (mx[2] - tp), axis, half);
@@ -572,7 +588,7 @@ namespace Ook.Steel.Core.Geometry
                             Log.Write($"Angle {a.Name}: moved by {Log.P(move)}, still {Log.P(left)} off (box A from {Core.U.F(Core.U.Mm(was[1]))} to {Core.U.F(Core.U.Mm(mn[1]))}, line {Log.P(((LocationCurve)fi.Location).Curve.GetEndPoint(0))})");
                         move = left;
                     }
-                    Log.Write($"Angle {a.Name} {Ids.Value(fi.Id)}: rotation {k * 90}°, line {(flip == 1 ? "reversed" : "as drawn")}, box axis[{Core.U.F(Core.U.Mm(mn[0]))};{Core.U.F(Core.U.Mm(mx[0]))}] A[{Core.U.F(Core.U.Mm(mn[1]))};{Core.U.F(Core.U.Mm(mx[1]))}] B[{Core.U.F(Core.U.Mm(mn[2]))};{Core.U.F(Core.U.Mm(mx[2]))}]");
+                    Log.Write($"Angle {a.Name} {Ids.Value(fi.Id)}: rotation {Core.U.F(deg)}°, line {(flip == 1 ? "reversed" : "as drawn")}, box axis[{Core.U.F(Core.U.Mm(mn[0]))};{Core.U.F(Core.U.Mm(mx[0]))}] A[{Core.U.F(Core.U.Mm(mn[1]))};{Core.U.F(Core.U.Mm(mx[1]))}] B[{Core.U.F(Core.U.Mm(mn[2]))};{Core.U.F(Core.U.Mm(mx[2]))}]");
                     if (move.GetLength() > Core.U.Ft(0.5)) throw new OokException($"Revit did not put the angle into place: {a.Name} ({Core.U.F(Core.U.Mm(move.GetLength()))} mm off).");
                     if (Math.Abs(Core.U.Mm(mx[0] - mn[0]) - lengthMm) > 1)
                         throw new OokException($"Angle {a.Name}: length {Core.U.F(Core.U.Mm(mx[0] - mn[0]))} instead of {Core.U.F(lengthMm)} (Revit changed the angle end).");

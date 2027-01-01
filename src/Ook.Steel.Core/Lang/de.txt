@@ -2419,7 +2419,7 @@ The flanges of the main beam are too narrow for bolts inside them. Use G1 or G4.
 The tops of the beams have to be level: here => Die Trägeroberkanten müssen auf einer Höhe liegen: hier
 mm apart. => mm auseinander.
 The lower flanges nearly meet: no room to weld. Use M2. => Die unteren Flansche liegen fast auf einer Höhe: kein Platz zum Schweißen. M2 verwenden.
-No room for a seat under the beam: it is nearly as deep as the main beam. => Kein Platz für eine Knagge unter dem Träger: er ist fast so hoch wie der Hauptträger.
+No room for a seat under the beam: it needs 90 mm above the lower flange of the main beam. => Kein Platz für eine Konsole unter dem Träger: sie braucht 90 mm über dem Unterflansch des Hauptträgers.
 The beams have to touch with their flanges. => Die Träger müssen sich mit den Flanschen berühren.
 The secondary beam has to hang under the main one. => Der Nebenträger muss unter dem Hauptträger hängen.
 The secondary beam has to lie on the main one. => Der Nebenträger muss auf dem Hauptträger liegen.
@@ -2587,3 +2587,5 @@ Move the beam to get a usual thickness => Den Träger verschieben, um eine übli
 Weld leg, angle => Nahtschenkel, Winkel
 steep or deep: the rib holds the purlin upright => steil oder hoch: die Rippe hält die Pfette aufrecht
 the usual joint of channel purlins: one angle, bolts in the web => der übliche Anschluss von U-Pfetten: ein Winkel, Schrauben im Steg
+The beams are shop-welded to each other: they ship as one piece. Make the welds Site if they ship separately. => Die Träger sind in der Werkstatt aneinander geschweißt: sie werden als ein Stück geliefert. Nähte auf Baustelle stellen, wenn sie getrennt geliefert werden.
+Tapered beam flanges: put square taper washers (DIN 435) under the bolt heads inside the beam; they are not modelled => Trägerflansche mit Neigung: unter die Schraubenköpfe im Träger Keilscheiben (DIN 435) legen; sie sind nicht modelliert

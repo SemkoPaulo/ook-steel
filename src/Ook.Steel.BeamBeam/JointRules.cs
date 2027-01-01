@@ -87,7 +87,7 @@ namespace Ook.Steel.BeamBeam
                 if (c.H - 2 * (c.Tf + c.R) < 40) return "The secondary beam is too small for bolts in its web."; if (s.Top(0) - m.H / 2 > c.H / 2) return "The secondary beam lies mostly above the main beam.";
                 if (code == "G3" && m.B / 2 - x.Xw(s) < 10 + 2 * 1.5 * 13) return "The flanges of the main beam are too narrow for bolts inside them. Use G1 or G4.";
                 if (Rigid(code) && Math.Abs(s.Top(0) - m.H / 2) > 1.5) return $"The tops of the beams have to be level: here {F(Math.Abs(s.Top(0) - m.H / 2))} mm apart."; if (code == "M4" && s.Bot(0) < -x.Zin + 30 && Math.Abs(s.Bot(0) + m.H / 2) > 1.5) return "The lower flanges nearly meet: no room to weld. Use M2.";
-                if ((code == "M2" || code == "G7") && s.Bot(0) + x.FlatHi(s) < 90) return "No room for a seat under the beam: it is nearly as deep as the main beam."; if (j.S2 != null && j.S2.C.Pair) return "Built-up or lipped sections are not supported in this category.";
+                if ((code == "M2" || code == "G7") && s.Bot(0) + x.FlatHi(s) < 90) return "No room for a seat under the beam: it needs 90 mm above the lower flange of the main beam."; if (j.S2 != null && j.S2.C.Pair) return "Built-up or lipped sections are not supported in this category.";
                 return null;
             }
             if (code[0] == 'L')

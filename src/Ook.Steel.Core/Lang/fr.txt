@@ -2419,7 +2419,7 @@ The flanges of the main beam are too narrow for bolts inside them. Use G1 or G4.
 The tops of the beams have to be level: here => Les dessus des poutres doivent être au même niveau : ici
 mm apart. => mm d'écart.
 The lower flanges nearly meet: no room to weld. Use M2. => Les semelles inférieures se touchent presque : pas de place pour souder. Prenez M2.
-No room for a seat under the beam: it is nearly as deep as the main beam. => Pas de place pour une console sous la poutre : elle est presque aussi haute que la principale.
+No room for a seat under the beam: it needs 90 mm above the lower flange of the main beam. => Pas de place pour un appui sous la poutre : il faut 90 mm au-dessus de la semelle inférieure de la poutre principale.
 The beams have to touch with their flanges. => Les poutres doivent se toucher par leurs semelles.
 The secondary beam has to hang under the main one. => La poutre secondaire doit être suspendue sous la principale.
 The secondary beam has to lie on the main one. => La poutre secondaire doit reposer sur la principale.
@@ -2587,3 +2587,5 @@ Move the beam to get a usual thickness => Déplacez la poutre pour obtenir une �
 Weld leg, angle => Côté du cordon, cornière
 steep or deep: the rib holds the purlin upright => pente raide ou panne haute : le raidisseur la maintient droite
 the usual joint of channel purlins: one angle, bolts in the web => l'assemblage courant des pannes en U : une cornière, boulons dans l'âme
+The beams are shop-welded to each other: they ship as one piece. Make the welds Site if they ship separately. => Les poutres sont soudées entre elles en atelier : elles sont expédiées en une pièce. Passez les soudures en chantier si elles sont expédiées séparément.
+Tapered beam flanges: put square taper washers (DIN 435) under the bolt heads inside the beam; they are not modelled => Semelles de poutre inclinées : mettez des rondelles biaises (DIN 435) sous les têtes de boulon dans la poutre ; elles ne sont pas modélisées

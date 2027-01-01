@@ -320,6 +320,7 @@ namespace Ook.Steel.BeamBeam
         void FlangeRule(string what, Sec c, double g, int d)
         {
             double free = c.S == Shape.U ? g - c.R : g / 2 - c.Tw / 2 - c.R, edge = c.S == Shape.U ? c.B - c.Tw - g : (c.B - g) / 2; Detailing.ClearOfRoot(L.Checks, what, Math.Round(free, 2), d, Nut(d)); Detailing.EdgeMin(L.Checks, what + " to the flange edge", Math.Round(edge, 2), d, Detailing.Rolled);
+            if (c.Tf - c.TfTip > 0.05) Note(c.S == Shape.U ? "Tapered channel flange: put square taper washers (DIN 434) under the nuts inside the channel; they are not modelled" : "Tapered beam flanges: put square taper washers (DIN 435) under the bolt heads inside the beam; they are not modelled");
         }
 
         /// <summary>Seat under the beam: a plate and a rib on the main web, the beam flange bolted to it with n bolts in a line along the beam on each side.</summary>
@@ -468,12 +469,12 @@ namespace Ook.Steel.BeamBeam
         const double Root = 3;
         void Welded()
         {
-            var s = Sides[0]; var c = s.C; double xw = Xw(s), hy = s.Half(Y), hz = s.Half(Z), y = s.B.P.Y, z = s.B.P.Z; bool groove = Groove; double x = xw + (groove ? Root : 0); End(s, x); var o = new P3(x, y, z); P3 d = s.B.D, w = s.B.W;
+            var s = Sides[0]; var c = s.C; double xw = Xw(s), hy = s.Half(Y), hz = s.Half(Z), y = s.B.P.Y, z = s.B.P.Z; bool groove = Groove; double x = xw + (groove ? Root : 0); End(s, x); var o = new P3(x, y, z); var face = new P3(xw, y, z); /* groove welds sit on the main member: on the end of a beam that was lengthened they slide */ P3 d = s.B.D, w = s.B.W;
             if (!Flat(s)) Least("Beam between the main flanges, room for the weld", FlatHi(s) - hz - Math.Abs(z), Kf); else Most("Beam end on the face of the main member", hz + Math.Abs(z), J.Fy + 1);
             bool Bare(P3 side) => Math.Abs(side.Y) > 0.5 && Over < Leg(Kf) && (side.Y * s.I > 0 ? J.M.T1 < hy + y + Leg(Kf) : -J.M.T0 < hy - y + Leg(Kf));
             if (!groove) { EndWelds(s, "beam", s.B, o, X, "m", Kf, Bare); if (Bare(Y) || Bare(Y * -1)) Note("Main member flush with the other one: a groove weld at that edge, not modelled"); }
-            else if (c.S == Shape.Q) foreach (var (e, he, f, hf) in new[] { (d, c.H / 2, w, c.B / 2), (w, c.B / 2, d, c.H / 2) }) foreach (var i in Sg) Butt(s, "beam", "s", o + e * (i * he) - f * (hf - c.Cr), f, X * -1, e * -i, 2 * (hf - c.Cr), Root, c.Wall);
-            else { foreach (var i in Sg) Butt(s, "beam", "s", o + d * (i * c.H / 2) - w * (c.B / 2), w, X * -1, d * -i, c.B, Root, c.TfTip); double q = c.H / 2 - c.Tf - 1; Butt(s, "beam", "s", o - w * (c.B / 2) - d * q, d, X * -1, w, 2 * q, Root, c.Tw); }
+            else if (c.S == Shape.Q) foreach (var (e, he, f, hf) in new[] { (d, c.H / 2, w, c.B / 2), (w, c.B / 2, d, c.H / 2) }) foreach (var i in Sg) Butt(s, "beam", "m", face + e * (i * he) - f * (hf - c.Cr), f, X, e * -i, 2 * (hf - c.Cr), Root, c.Wall);
+            else { foreach (var i in Sg) Butt(s, "beam", "m", face + d * (i * c.H / 2) - w * (c.B / 2), w, X, d * -i, c.B, Root, c.TfTip); double q = c.H / 2 - c.Tf - 1; Butt(s, "beam", "m", face - w * (c.B / 2) - d * q, d, X, w, 2 * q, Root, c.Tw); }
             if (!groove) WeldRule("Beam weld", Kf, c.Thin, Wall, Math.Min(c.H, c.B) - 2 * c.Cr); else Note(M.S == Shape.Q ? "Both members of one width: groove weld. At the rounded corners of the main tube the gap is larger: grind the end to fit or add a backing strip" : "Both members of one width: groove weld along the edges");
             if (M.S == Shape.Q) { double beta = 2 * hz / (2 * J.Fy); if (beta < 0.6) Note($"Narrow member on the wall of a tube (width ratio {U.F(Math.Round(beta, 2))}): the wall may bend, check it (EN 1993-1-8 section 7)"); }
             if (P.B("gus"))
