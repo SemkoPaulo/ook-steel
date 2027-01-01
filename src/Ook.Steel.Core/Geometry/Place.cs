@@ -127,7 +127,7 @@ namespace Ook.Steel.Core.Geometry
         public static bool CutByPlane(Document doc, Element member, XYZ p, XYZ n, XYZ dir, bool half)
         {
             var across = n.CrossProduct(dir).Normalize(); var part = Beyond(member, p, n, dir, across, half);
-            if (CutterFamily.HasSized(doc) && CutBy(doc, member, p, n, dir, half, null, part, true)) return true;
+            if (CutterFamily.HasSized(doc) && (CutBy(doc, member, p, n, dir, half, null, part, CutterFamily.Least) || CutBy(doc, member, p, n, dir, half, null, part, CutterFamily.Spare))) return true;
             CutterFamily.Box box = null;
             try { box = CutterFamily.Pick(part.a1 - (half ? 0 : part.a0), part.b1 - part.b0, part.h); }
             catch (Exception ex) { Log.Write("Cutter size: " + ex.Message); }
@@ -135,8 +135,9 @@ namespace Ook.Steel.Core.Geometry
             return CutBy(doc, member, p, n, dir, half, null, part);
         }
 
-        /// <summary>The part of a member beyond a plane: its reach along dir (a0–a1) and across (b0–b1) from p, and above the plane (h), mm.</summary>
-        static (double a0, double a1, double b0, double b1, double h) Beyond(Element member, XYZ p, XYZ n, XYZ dir, XYZ across, bool half)
+        /// <summary>The part of a member beyond a plane: its reach along dir (a0–a1) and across (b0–b1) from p, and above the plane (h), mm. len, deep: only what
+        /// lies within len mm along dir and deep mm above the plane (a slot).</summary>
+        static (double a0, double a1, double b0, double b1, double h) Beyond(Element member, XYZ p, XYZ n, XYZ dir, XYZ across, bool half, double len = 0, double deep = 0)
         {
             double a0 = 0, a1 = 0, b0 = 0, b1 = 0, h = 0; bool any = false;
             void Take(XYZ q)
@@ -146,12 +147,12 @@ namespace Ook.Steel.Core.Geometry
                 a0 = Math.Min(a0, a); a1 = Math.Max(a1, a); b0 = Math.Min(b0, b); b1 = Math.Max(b1, b); h = Math.Max(h, z);
             }
             // a polygon without what lies on the lower side of a plane
-            List<XYZ> Clip(List<XYZ> poly, XYZ normal)
+            List<XYZ> Clip(List<XYZ> poly, XYZ normal, double from = 0)
             {
                 var res = new List<XYZ>();
                 for (int i = 0; i < poly.Count; i++)
                 {
-                    XYZ u = poly[i], v = poly[(i + 1) % poly.Count]; double du = (u - p).DotProduct(normal), dv = (v - p).DotProduct(normal);
+                    XYZ u = poly[i], v = poly[(i + 1) % poly.Count]; double du = (u - p).DotProduct(normal) - from, dv = (v - p).DotProduct(normal) - from;
                     if (du >= 0) res.Add(u);
                     if (du >= 0 != dv >= 0) res.Add(u + (v - u) * (du / (du - dv)));
                 }
@@ -163,21 +164,21 @@ namespace Ook.Steel.Core.Geometry
                 for (int i = 0; i < mesh.NumTriangles; i++)
                 {
                     var t = mesh.get_Triangle(i); var poly = Clip(new List<XYZ> { t.get_Vertex(0), t.get_Vertex(1), t.get_Vertex(2) }, n);
-                    if (half) poly = Clip(poly, dir);
+                    if (half) poly = Clip(poly, dir); if (len > 0) poly = Clip(poly, -dir, -Core.U.Ft(len)); if (deep > 0) poly = Clip(poly, -n, -Core.U.Ft(deep));
                     foreach (var q in poly) Take(q);
                 }
             }
             return (a0, a1, b0, b1, h);
         }
 
-        static bool CutBy(Document doc, Element member, XYZ p, XYZ n, XYZ dir, bool half, CutterFamily.Box box, (double a0, double a1, double b0, double b1, double h) part, bool sized = false)
+        static bool CutBy(Document doc, Element member, XYZ p, XYZ n, XYZ dir, bool half, CutterFamily.Box box, (double a0, double a1, double b0, double b1, double h) part, double spare = 0)
         {
-            int planes = WorkPlanes.Count; FamilyInstance fi = null; string why;
+            int planes = WorkPlanes.Count; FamilyInstance fi = null; string why; bool sized = spare > 0;
             try
             {
                 var sym = CutterFamily.Type(doc, box, sized); var across = n.CrossProduct(dir).Normalize();
                 XYZ o;
-                if (sized) o = p + across * Core.U.Ft(part.b0 - CutterFamily.Spare) + (half ? XYZ.Zero : dir * Core.U.Ft(part.a0 - CutterFamily.Spare));
+                if (sized) o = p + across * Core.U.Ft(part.b0 - spare) + (half ? XYZ.Zero : dir * Core.U.Ft(part.a0 - spare));
                 else if (box == null) o = half ? p : p - dir * Core.U.Ft(CutterFamily.Length / 2);
                 else o = p + across * Core.U.Ft((part.b0 + part.b1) / 2) + (half ? XYZ.Zero : dir * Core.U.Ft((part.a0 + part.a1 - box.L) / 2));
                 var rp = NewWorkPlane(doc, o, dir, across);
@@ -186,7 +187,7 @@ namespace Ook.Steel.Core.Geometry
                 if (sized)
                 {
                     void Size(string name, double mm) => (fi.LookupParameter(name) ?? throw new OokException("no parameter " + name)).Set(Core.U.Ft(Math.Max(5, mm)));
-                    Size(CutterFamily.PL, part.a1 - (half ? 0 : part.a0) + (half ? 1 : 2) * CutterFamily.Spare); Size(CutterFamily.PW, part.b1 - part.b0 + 2 * CutterFamily.Spare); Size(CutterFamily.PH, part.h + CutterFamily.Spare);
+                    Size(CutterFamily.PL, part.a1 - (half ? 0 : part.a0) + (half ? 1 : 2) * spare); Size(CutterFamily.PW, part.b1 - part.b0 + 2 * spare); Size(CutterFamily.PH, part.h + spare);
                 }
                 doc.Regenerate();
                 if (fi.GetTransform().BasisZ.DotProduct(n) < 0 && fi.CanFlipWorkPlane) { fi.IsWorkPlaneFlipped = !fi.IsWorkPlaneFlipped; doc.Regenerate(); }
@@ -215,7 +216,7 @@ namespace Ook.Steel.Core.Geometry
         }
 
         /// <summary>Cuts a slot through a plate from its edge: a box void that starts at p, runs len mm along dir (and a little past the edge) and h mm along n,
-        /// through the whole thickness (a leaning slot: a little wider). False (nothing left behind) if Revit did not cut it, or if the void with free sizes is not there.</summary>
+        /// through the whole thickness (a leaning slot: a little wider). The void ends where the steel ends, len and h are the most it takes. False (nothing left behind) if Revit did not cut it, or if the void with free sizes is not there.</summary>
         public static bool CutSlot(Document doc, Element plate, XYZ p, XYZ n, XYZ dir, double len, double h)
         {
             if (!CutterFamily.HasSized(doc)) { Log.Write("Slot: no cutter with free sizes"); return false; }
@@ -223,22 +224,21 @@ namespace Ook.Steel.Core.Geometry
             double Volume() => GeoUtil.Solids(plate).Sum(s => s.Volume) * Math.Pow(304.8, 3);
             try
             {
-                var across = n.CrossProduct(dir).Normalize(); double b0 = double.MaxValue, b1 = double.MinValue, before = Volume();
-                foreach (var so in GeoUtil.Solids(plate)) foreach (Edge e in so.Edges) foreach (var q in e.Tessellate())
-                {
-                    double t = Core.U.Mm((q - p).DotProduct(across)); b0 = Math.Min(b0, t); b1 = Math.Max(b1, t);
-                }
-                var o = p + across * Core.U.Ft(b0 - CutterFamily.Spare); var rp = NewWorkPlane(doc, o, dir, across); doc.Regenerate();
+                var across = n.CrossProduct(dir).Normalize(); double before = Volume(); const double e = CutterFamily.Least;
+                var (_, a1, b0, b1, top) = Beyond(plate, p, n, dir, across, true, len, h); if (a1 <= 0 || b1 <= b0 || top <= 0) throw new OokException("no steel in the slot");
+                // only an end that is free gets the spare; an end in the steel is exact
+                double L = Math.Min(len + e, a1 + e), H = top > h - 0.05 ? h : Math.Min(h, top + e);
+                var o = p + across * Core.U.Ft(b0 - e); var rp = NewWorkPlane(doc, o, dir, across); doc.Regenerate();
                 fi = doc.Create.NewFamilyInstance(rp.GetReference(), o, dir, CutterFamily.Type(doc, null, true));
-                foreach (var (name, mm) in new[] { (CutterFamily.PL, len + CutterFamily.Spare), (CutterFamily.PW, b1 - b0 + 2 * CutterFamily.Spare), (CutterFamily.PH, h) })
+                foreach (var (name, mm) in new[] { (CutterFamily.PL, L), (CutterFamily.PW, b1 - b0 + 2 * e), (CutterFamily.PH, H) })
                     (fi.LookupParameter(name) ?? throw new OokException("no parameter " + name)).Set(Core.U.Ft(mm));
                 doc.Regenerate();
                 if (fi.GetTransform().BasisZ.DotProduct(n) < 0 && fi.CanFlipWorkPlane) { fi.IsWorkPlaneFlipped = !fi.IsWorkPlaneFlipped; doc.Regenerate(); }
                 var T = fi.GetTransform();
                 if (T.BasisZ.DotProduct(n) < 0.999 || T.BasisX.DotProduct(dir) < 0.999 || T.Origin.DistanceTo(o) > Core.U.Ft(0.5)) throw new OokException($"cutter turned wrong: Z={T.BasisZ} X={T.BasisX}");
                 InstanceVoidCutUtils.AddInstanceVoidCut(doc, plate, fi); doc.Regenerate();
-                double gone = before - Volume(); Log.Write($"Slot in {Ids.Value(plate.Id)}: {Core.U.F(len)} x {Core.U.F(h)}, {gone:0} mm³ gone");
-                if (gone > 0.5 * len * h) { WorkPlanes.Add(fi.Id); HideFromCursor(doc, fi); return true; }
+                double gone = before - Volume(); Log.Write($"Slot in {Ids.Value(plate.Id)}: {Core.U.F(len)} x {Core.U.F(h)}, void {Core.U.F(L)} x {Core.U.F(b1 - b0 + 2 * e)} x {Core.U.F(H)}, {gone:0} mm³ gone");
+                if (gone > 0.5 * L * H) { WorkPlanes.Add(fi.Id); HideFromCursor(doc, fi); return true; }
                 why = "the plate was not cut";
             }
             catch (Exception ex) { why = ex.Message; }
