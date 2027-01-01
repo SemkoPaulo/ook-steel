@@ -266,9 +266,9 @@ namespace Ook.Steel.Core.Geometry
         }
 
         public static bool DiagPlateCuts = false; // true: log PLATECUT corner map once (diagnostic)
-        public static FamilyInstance Plate(Document doc, Element hostElem, LocalFrame f, double lenMm, double widMm, double tMm, XYZ insidePoint, double nOffsetMm = 0)
+        public static FamilyInstance Plate(Document doc, Element hostElem, LocalFrame f, double lenMm, double widMm, double tMm, XYZ insidePoint, double nOffsetMm = 0, bool round = false)
         {
-            var sym = FamilyService.PlateType(doc, tMm);
+            var sym = FamilyService.PlateType(doc, tMm, round ? lenMm : 0);
             // host: a face of hostElem in the plate plane; with no host element, an invisible sketch plane through insidePoint
             Reference hostRef; XYZ faceOrigin;
             if (hostElem != null)
@@ -301,15 +301,23 @@ namespace Ook.Steel.Core.Geometry
                 if (pw == null) pw = free.FirstOrDefault(x => x.Definition.Name.IndexOf("Шир", StringComparison.OrdinalIgnoreCase) >= 0 || x.Definition.Name.IndexOf("Width", StringComparison.OrdinalIgnoreCase) >= 0);
             }
             if (pl == null || pw == null) throw new OokException("Plate family: length/width parameters not found.");
-            pl.Set(Core.U.Ft(lenMm)); pw.Set(Core.U.Ft(widMm));
+            if (!pl.IsReadOnly) pl.Set(Core.U.Ft(lenMm)); if (!pw.IsReadOnly) pw.Set(Core.U.Ft(widMm));
             doc.Regenerate();
-            var (mn, mx) = GeoUtil.Extents(fi, f.O, f.U, f.V, f.N);
+            var (mn, mx) = Box();
+            // a disc lies round its origin: points of its edge need not reach the outermost ones
+            (double[] min, double[] max) Box()
+            {
+                var b = GeoUtil.Extents(fi, f.O, f.U, f.V, f.N); if (!round) return b;
+                var c = fi.GetTransform().Origin - f.O; double r = Core.U.Ft(lenMm / 2), cu = c.DotProduct(f.U), cv = c.DotProduct(f.V);
+                return (new[] { cu - r, cv - r, b.min[2] }, new[] { cu + r, cv + r, b.max[2] });
+            }
+            if (round) { double want = Math.PI * Math.Pow(Core.U.Ft(lenMm / 2), 2) * Core.U.Ft(tMm), got = GeoUtil.Solids(fi).Sum(s => s.Volume); if (Math.Abs(got / want - 1) > 2e-3) throw new OokException($"Round plate has a wrong size ({got / want:0.000} of its volume)."); }
             double eu = Core.U.Mm(mx[0] - mn[0]), ev = Core.U.Mm(mx[1] - mn[1]);
             if (Math.Abs(eu - widMm) < 0.5 && Math.Abs(ev - lenMm) < 0.5 && Math.Abs(lenMm - widMm) > 0.5)
             {
                 pl.Set(Core.U.Ft(widMm)); pw.Set(Core.U.Ft(lenMm));
                 doc.Regenerate();
-                (mn, mx) = GeoUtil.Extents(fi, f.O, f.U, f.V, f.N);
+                (mn, mx) = Box();
                 Log.Write("Plate: swapped length/width parameters.");
             }
             // thickness must go away from the host face (+N): shift with the host offset if the plate sits in or across the face
@@ -326,12 +334,12 @@ namespace Ook.Steel.Core.Geometry
                     // moved in its plane at the same time: one regeneration for both
                     var side = f.U * (0 - mn[0]) + f.V * (0 - mn[1]); if (side.GetLength() > 1e-6) ElementTransformUtils.MoveElement(doc, fi.Id, side);
                     doc.Regenerate();
-                    (mn, mx) = GeoUtil.Extents(fi, f.O, f.U, f.V, f.N);
+                    (mn, mx) = Box();
                     if (Math.Abs(mn[2] - hostN) > Core.U.Ft(0.1)) // offset acts the other way
                     {
                         off.Set(off.AsDouble() - 2 * d);
                         doc.Regenerate();
-                        (mn, mx) = GeoUtil.Extents(fi, f.O, f.U, f.V, f.N);
+                        (mn, mx) = Box();
                     }
                     Log.Write($"Plate: host offset {Core.U.F(Core.U.Mm(off.AsDouble()))} mm");
                 }
@@ -342,7 +350,7 @@ namespace Ook.Steel.Core.Geometry
             if (move.GetLength() > 1e-6)
             {
                 ElementTransformUtils.MoveElement(doc, fi.Id, move); doc.Regenerate();
-                (mn, mx) = GeoUtil.Extents(fi, f.O, f.U, f.V, f.N);
+                (mn, mx) = Box();
             }
             Log.Write($"Plate {Ids.Value(fi.Id)} box u[{Core.U.F(Core.U.Mm(mn[0]))};{Core.U.F(Core.U.Mm(mx[0]))}] v[{Core.U.F(Core.U.Mm(mn[1]))};{Core.U.F(Core.U.Mm(mx[1]))}] n[{Core.U.F(Core.U.Mm(mn[2]))};{Core.U.F(Core.U.Mm(mx[2]))}]");
             if (DiagPlateCuts) { DiagPlateCuts = false; try { ProbeCuts(doc, fi); } catch (Exception ex) { Log.Write("PLATECUT failed: " + ex.Message); } }

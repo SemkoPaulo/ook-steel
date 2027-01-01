@@ -821,3 +821,12 @@ NOT run: v128 in Revit 2022 with a model (only BreakLineFix), 2023–2026; panel
 - Q5: the groove weld is a bead on top of the mitred seam, Q1 with equal tubes has a wider gap at the rounded corner; the test accepts both, only there.
 - Grout as a floor: a compound structure made with CreateSingleLayerCompoundStructure is refused by a floor type ("wrong EndCap condition") until `EndCap = NoEndCap` is set. If the floor can't be made, the grout falls back to a generic model and the test says BAD.
 - Samples of every type for Pavel to look at: `BeamBeamTest samples`, `BaseTest samples`; each has a 3D view "Sample <code> - <title>". A new run removes the earlier ones (found by Comments "Ook sample …"). `SampleShots` exports a picture of each of these views to ui-shots/samples.
+
+## Round plates (Pavel 2027-01-01 11:20: "do it"; not run in Revit yet)
+- Round where a plate stands alone: base plate of B4 and B5 on a round tube with 8 anchors (square with 4), and the separate cap plate on a round column. Field "Plate shape" / "Cap plate shape": Round, Octagonal, Square. "Auto" follows the number of anchors. The grout has the shape of the plate.
+- Straight edges stay where a beam flange or another plate butts in: through diaphragms C2, C3, rings C1 and their types for several beams. With a round edge the other plate would need an arc cut.
+- Schedules: a round plate reads "60xØ1000", stands in the same plate schedule, its mass comes from its volume. An octagon goes on reading "60x1000x1000" (Pavel: no need to show the cut corners).
+- `RoundPlateFamily` "Round Plate (EN 10029)" is made from the embedded plate family on first use: same types, shared parameters and material, solid = a disc round the origin, "Part Length" = diameter, "Part Width" follows it. Where Revit does not drive the diameter by a parameter, a family per diameter is made ("... D1000"). `Probe.IsPlate` and the colours know it, `Place.Plate(round: true)` places it.
+- e1 is the clear distance from the anchor to the nearest edge: a round plate is therefore larger than an octagon with the same e1.
+- A joint of an older build has no word about the shape of its cap plate: built again without the window it stays an octagon.
+- Lower plates of 8 anchors: their distance is now measured exactly (squares turned toward the axis); before, small tubes with 8 anchors got plates that touched without an error.

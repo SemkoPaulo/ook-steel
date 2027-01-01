@@ -207,9 +207,10 @@ namespace Ook.Steel.Core.Families
         }
 
         /// <summary>Plate type with the given thickness (mm); duplicates an existing type when missing.</summary>
-        public static FamilySymbol PlateType(Document doc, double tMm)
+        /// <param name="roundMm">diameter of a round plate, whose family has to be there already (RoundPlateFamily.Ensure); 0: a plate with corners</param>
+        public static FamilySymbol PlateType(Document doc, double tMm, double roundMm = 0)
         {
-            var f = EnsurePlate(doc);
+            var f = roundMm > 0 ? RoundPlateFamily.Find(doc, roundMm) ?? throw new OokException("Round plate family is not loaded.") : EnsurePlate(doc);
             var syms = Symbols(f).ToList();
             foreach (var s in syms)
             {

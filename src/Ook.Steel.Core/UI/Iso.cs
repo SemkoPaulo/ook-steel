@@ -209,6 +209,8 @@ namespace Ook.Steel.Core.UI
             if (open == null) return Extrude(new P3(0, 0, z0), Ux, Uy, z1 - z0, sec, Column, LineOf(Column), 1.2, false, top);
             return Opened(Ux, Uy, z0, z1, sec.Skip(1).ToArray(), sec[0], open);
         }
+        /// <summary>Round plate round the frame origin.</summary>
+        public Iso Disc(double r, double z0, double z1, Ink3 c) => Extrude(new P3(0, 0, z0), Ux, Uy, z1 - z0, new[] { Sketch.Ngon(0, 0, r, 64, Math.PI / 64) }, c, LineOf(c), 1.2, true);
         /// <summary>Round tube column (outer diameter d) round the frame origin.</summary>
         public Iso ColumnRound(double d, double t, double z0, double z1, Func<double, double> top = null)
         {

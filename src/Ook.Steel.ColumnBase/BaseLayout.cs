@@ -14,7 +14,7 @@ namespace Ook.Steel.ColumnBase
     {
         public readonly List<PPlate> Plates = new List<PPlate>(); public readonly List<PAngle> Angles = new List<PAngle>(); public readonly List<PAnchor> Anchors = new List<PAnchor>();
         public readonly List<PBolt> Bolts = new List<PBolt>(); public readonly List<PWeld> Welds = new List<PWeld>(); public readonly List<PRing> Rings = new List<PRing>();
-        /// <summary>Outline of the grout (x, y, x, y…) and its thickness; null: none.</summary>
+        /// <summary>Outline of the grout (x, y, x, y…) and its thickness; null: none. Under a round plate: the square round its circle.</summary>
         public double[] Grout; public double GroutT;
         /// <summary>Lower end of the column; null: it stays as it is.</summary>
         public double? Bottom;
@@ -22,8 +22,8 @@ namespace Ook.Steel.ColumnBase
         public PPlate Plate(string id) => Plates.First(p => p.Id == id);
         /// <summary>Anchor positions.</summary>
         public List<(double x, double y)> At = new List<(double, double)>();
-        /// <summary>Base plate with cut corners: eight sides.</summary>
-        public bool Octagon;
+        /// <summary>Base plate with cut corners: eight sides; or a disc, with the grout under it.</summary>
+        public bool Octagon, Round;
         public readonly List<string> Notes = new List<string>();
     }
 
@@ -68,7 +68,14 @@ namespace Ook.Steel.ColumnBase
         }
         /// <summary>Round tube with anchors on a circle: ax is the diameter of the circle.</summary>
         public bool Circle => C.S == Shape.O && (Code == "B4" || Code == "B5" || Code == "B7");
-        double CircleK => Math.Cos(Math.PI / Count);
+        public static readonly string[] Shapes = { "Round", "Octagonal", "Square" };
+        /// <summary>A round tube with anchors on a circle has a choice of plate (Pavel 2027-01-01): round with 8 anchors, square with 4 as the usual ones.</summary>
+        public bool HasShape => C.S == Shape.O && (Code == "B4" || Code == "B5");
+        public static string UsualShape(ParamSet p) => p.B("n8") ? Shapes[0] : Shapes[2];
+        public string PlateShape => !HasShape ? Shapes[2] : Shapes.Contains(P.S("psh")) ? P.S("psh") : UsualShape(P);
+        /// <summary>Distance of an anchor from the axis towards the nearest edge, as a part of the radius of the circle: a disc has its edge before every anchor, an
+        /// octagon with 4 anchors a side.</summary>
+        double CircleK => PlateShape == Shapes[0] || PlateShape == Shapes[1] && Count == 4 ? 1 : Math.Cos(Math.PI / Count);
         /// <summary>Anchors on a circle: in steps of 0.05 mm, so that the length does not change when its parts are read from the window with two decimals.</summary>
         public double PlateL => Circle ? Math.Round(((Code == "B7" ? D("ax") : D("ax") * CircleK) + 2 * D("ex")) * 20) / 20 : Modes(Code, C.S).x == 'A' ? D("ax") + 2 * D("ex") : C.H + 2 * D("ox");
         public double PlateW => Circle ? PlateL : Modes(Code, C.S).y == 'A' ? (Code == "B5" && C.S == Shape.Q && P.B("n8") || Code == "B7" && C.S == Shape.Q ? D("ax") - C.H + C.B : Code == "B7" && P.I("nc") < 2 ? 0 : D("ay")) + 2 * D("ey") : (C.S == Shape.O ? C.H : C.B) + 2 * D("oy");
@@ -82,10 +89,10 @@ namespace Ook.Steel.ColumnBase
         }
 
         /// <summary>Base plate with its grout; returns the level of its upper side.</summary>
-        double Foot(bool octagon)
+        double Foot()
         {
-            double g = Grout, t = D("tp"), l = PlateL, w = PlateW, x = Sx - l / 2, y = Sy - w / 2; L.Octagon = octagon;
-            var pl = Add("base", new P3(x, y, g), X, Y, l, w, t, PartRole.End, null);
+            bool octagon = PlateShape == Shapes[1]; L.Round = PlateShape == Shapes[0]; double g = Grout, t = D("tp"), l = PlateL, w = PlateW, x = Sx - l / 2, y = Sy - w / 2; L.Octagon = octagon;
+            var pl = Add("base", new P3(x, y, g), X, Y, l, w, t, PartRole.End, null); pl.Round = L.Round;
             double cut = octagon ? l * (1 - Math.Sqrt(0.5)) : 0;
             if (octagon) foreach (var a in new[] { false, true }) foreach (var b in new[] { false, true }) pl.Cut(a, b, cut, cut);
             if (g > 0)
@@ -162,7 +169,7 @@ namespace Ook.Steel.ColumnBase
             return L;
         }
 
-        double Start(bool octagon = false) { double z = Foot(octagon); L.Bottom = z; ColumnWelds(z, "base", false, Kf); return z; }
+        double Start() { double z = Foot(); L.Bottom = z; ColumnWelds(z, "base", false, Kf); return z; }
         void OnBase(double z, params (double x, double y)[] at) { foreach (var (x, y) in at) Anchor(x + Sx, y + Sy, z, D("tp"), "base"); }
 
         void B1()
@@ -178,7 +185,7 @@ namespace Ook.Steel.ColumnBase
         double[] RowsY() { int m = Math.Max(2, Count / 2); return Enumerable.Range(0, m).Select(i => D("ay") * (i / (m - 1.0) - 0.5)).ToArray(); }
         void B4()
         {
-            double z = Start(Circle && Count == 8);
+            double z = Start();
             if (Circle) { OnCircle(z, Math.PI / Count); return; }
             if (C.S == Shape.Q)
             {
@@ -190,7 +197,7 @@ namespace Ook.Steel.ColumnBase
         }
         void B5()
         {
-            double z = Start(Circle && Count == 8), h = D("hr"), t = D("tr"); int k = 0;
+            double z = Start(), h = D("hr"), t = D("tr"); int k = 0;
             if (Circle)
             {
                 OnCircle(z, Math.PI / Count); double r0 = Hx;   // the rib touches the tube at its middle, its welds fill the wedges
@@ -328,7 +335,7 @@ namespace Ook.Steel.ColumnBase
         void V4() { L.Bottom = D("gap"); Cleat("A1", Yaw, true); }
         void V5()
         {
-            double z = Foot(false), t = D("tu"), w = D("wu"), h = D("hu"); L.Bottom = z + D("gap"); int d = BoltDia;
+            double z = Foot(), t = D("tu"), w = D("wu"), h = D("hu"); L.Bottom = z + D("gap"); int d = BoltDia;
             void Up(string id, double y, double s)
             {
                 // s: the side away from the post

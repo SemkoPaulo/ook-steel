@@ -143,7 +143,7 @@ namespace Ook.Steel.ColumnBase
                     if (c.S == Shape.O)
                     {
                         double s = H + 2 * near, step = Math.PI / (p.B("n8") ? 8 : 4), half = code == "B5" ? 2 * (tr / 2 + kr + w + 3) / Math.Sin(step) : 0;
-                        p.Set("ax", C5(Math.Max(Math.Max(s, six / Math.Sin(step)), half)));
+                        p.Set("ax", C5(Math.Max(Math.Max(s, six / Math.Sin(step)), half))); p["psh"] = Builder.UsualShape(p);
                     }
                     else
                     {
@@ -243,6 +243,7 @@ namespace Ook.Steel.ColumnBase
             {
                 bool any = code != "V1"; Pick("Base plate", "tp", "Plate thickness", Thick, "tp");
                 L.Add(FieldDef.Size("Base plate", "bl", "Plate length", "L", null, mx == 'A' ? new[] { "ex", "ax" } : new[] { "ox" }));
+                if (c.S == Shape.O && (code == "B4" || code == "B5")) { var sh = Pick("Base plate", "psh", "Plate shape", Builder.Shapes.ToList()); sh.Follow = Builder.UsualShape; sh.Redraw = true; }
                 if (!circle) L.Add(FieldDef.Size("Base plate", "bw", "Plate width", "W", null, my == 'C' ? new[] { "oy" } : code == "B7" ? new[] { "ey" } : new[] { "ey", "ay" }));
                 if (mx == 'A') F("Base plate", "ex", "Anchor to the plate end", "e1"); else F("Base plate", "ox", "Plate beyond the column, along", "c1");
                 if (!circle) { if (my == 'A') F("Base plate", "ey", "Anchor to the plate side", "e2"); else F("Base plate", "oy", "Plate beyond the column, across", "c2"); }
@@ -252,7 +253,7 @@ namespace Ook.Steel.ColumnBase
             {
                 var sizes = (PostOnly(code) ? new[] { 10, 12, 16, 20 } : new[] { 16, 20, 24, 27, 30, 36, 42, 48, 56, 64 }).Select(x => "M" + x).ToList();
                 Pick("Anchors", "anc", "Anchor size", sizes, "d"); Pick("Anchors", "akind", "Anchor type", (PostOnly(code) ? Enumerable.Reverse(Builder.Kinds) : Builder.Kinds.Take(3)).ToList());
-                if (code == "B4" || code == "B5") { if (c.Open) Count("Anchors", "nr", "Anchor rows across"); else Tick("Anchors", "n8", "8 anchors instead of 4"); }
+                if (code == "B4" || code == "B5") { if (c.Open) Count("Anchors", "nr", "Anchor rows across"); else { Tick("Anchors", "n8", "8 anchors instead of 4"); L[L.Count - 1].Redraw = true; } }
                 if (code == "B7" && i) Count("Anchors", "nc", "Anchors in one chair");
                 if (Angled(code)) { Count("Anchors", "na", "Anchors in one angle"); if (code == "V3") L[L.Count - 1].Follow = p => p.B("one") ? One("na") : null; F("Anchors", "ay", "Anchor spacing", "s2"); if (code != "V6" || !q) F("Anchors", "ga", "Anchor to the post", "a1"); else F("Anchors", "gt", "Anchor line from the post side", "a1"); if (code == "V6" && q) F("Anchors", "ea", "Anchor to the end of the angle", "e1"); }
                 else
@@ -311,7 +312,8 @@ namespace Ook.Steel.ColumnBase
             // ---- the plate and the column ----
             if (bp != null && (code[0] == 'B' || code == "V1"))
             {
-                double over = c.S == Shape.O && l.Octagon ? Math.Min(x.PlateL / 2 - Math.Max(Math.Abs(p.D("shx")), Math.Abs(p.D("shy"))), 1e9) - c.H / 2
+                double over = l.Round ? x.PlateL / 2 - Math.Sqrt(Math.Pow(p.D("shx"), 2) + Math.Pow(p.D("shy"), 2)) - c.H / 2
+                    : c.S == Shape.O && l.Octagon ? Math.Min(x.PlateL / 2 - Math.Max(Math.Abs(p.D("shx")), Math.Abs(p.D("shy"))), 1e9) - c.H / 2
                     : new[] { bp.O.X + bp.L - c.H / 2, -c.H / 2 - bp.O.X, bp.O.Y + bp.W - (c.S == Shape.O ? c.H : c.B) / 2, -(c.S == Shape.O ? c.H : c.B) / 2 - bp.O.Y }.Min();
                 Rule(over >= kf + 3 - 1e-6, Severity.Error, $"Plate beyond the column {U.F(over)} ≥ weld leg + 3 = {U.F(kf + 3)}");
                 if (welds) Detailing.FilletWeld(L, "Column weld", x.Kf, Math.Min(c.Thin, tp), WeldLength(l, "column", c));
@@ -448,13 +450,15 @@ namespace Ook.Steel.ColumnBase
         static double Apart(PAnchor a, PAnchor b)
         {
             double dx = Math.Abs(a.P.X - b.P.X), dy = Math.Abs(a.P.Y - b.P.Y); if (Math.Min(Math.Abs(a.Hook.X), Math.Abs(a.Hook.Y)) < 0.01) return Math.Max(dx, dy);
-            return Math.Sqrt(dx * dx + dy * dy) - 0.2 * AnchorSizes.All[b.D].End;   // the squares are turned against each other
+            // turned toward the axis, the squares come closest at their inner corners
+            double end = AnchorSizes.All[b.D].End, s = Math.Sqrt(dx * dx + dy * dy), turn = Math.Acos(Math.Max(-1, Math.Min(1, a.Hook.Unit().Dot(b.Hook.Unit())))) / 2; if (turn < 0.01) return s;
+            return end + 2 * ((s / 2 / Math.Sin(turn) - end / 2) * Math.Tan(turn) - end / 2) * Math.Cos(turn);
         }
         static double WeldLength(Layout l, string what, Sec c) { var w = l.Welds.Where(k => k.What == what).Select(k => k.Len).ToList(); return w.Count == 0 ? l.Rings.Count > 0 ? Math.PI * c.H : 100 : what == "column" ? w.Max() : w.Min(); }
         /// <summary>Distance of a point from the nearest edge of the base plate.</summary>
         static double EdgeOf(PPlate b, double x, double y, bool octagon)
         {
-            double u = x - b.O.X, v = y - b.O.Y, e = Math.Min(Math.Min(u, b.L - u), Math.Min(v, b.W - v)); if (!octagon) return e;
+            double u = x - b.O.X, v = y - b.O.Y; if (b.Round) return b.L / 2 - Math.Sqrt(Math.Pow(u - b.L / 2, 2) + Math.Pow(v - b.L / 2, 2)); double e = Math.Min(Math.Min(u, b.L - u), Math.Min(v, b.W - v)); if (!octagon) return e;
             double r = b.L / 2, cu = Math.Abs(u - r), cv = Math.Abs(v - r); return Math.Min(e, r - (cu + cv) / Math.Sqrt(2));
         }
 

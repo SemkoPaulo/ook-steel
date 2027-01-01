@@ -180,10 +180,10 @@ namespace Ook.Steel.BeamColumn
 
         // ---------------- parts ----------------
         /// <summary>Plate tc thick with its top in the plane of the side, u0..u1 along, r0..r1 across.</summary>
-        public static FamilyInstance Cap(Document doc, CapSide s, double u0, double u1, double r0, double r1, double tc, ConnectionRecord rec, double nTop = 0)
+        public static FamilyInstance Cap(Document doc, CapSide s, double u0, double u1, double r0, double r1, double tc, ConnectionRecord rec, double nTop = 0, bool round = false)
         {
             var f = new LocalFrame { O = s.P(u0, r0, nTop), U = s.A, V = s.R, N = -s.Vb };
-            var pl = Place.Plate(doc, null, f, u1 - u0, r1 - r0, tc, f.P((u1 - u0) / 2, (r1 - r0) / 2, 0)).As(PartRole.Cap);
+            var pl = Place.Plate(doc, null, f, u1 - u0, r1 - r0, tc, f.P((u1 - u0) / 2, (r1 - r0) / 2, 0), 0, round).As(PartRole.Cap);
             rec.Parts.Add(pl.Id);
             doc.Regenerate();
             return pl;

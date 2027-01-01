@@ -42,7 +42,7 @@ static class Program
         if (c.S == Shape.O) steel.Add(Rod("column", new P3(0, 0, z0), Z, c.H / 2, h, null, c.H / 2 - c.Wall));
         else if (c.S == Shape.Q) { var o = c.Rects()[0]; double w = c.Wall, r = c.Cr; steel.Add(Prism("column", new P3(o[0], o[2], z0), X, Y, Z, c.H, c.B, h, (x, y) => x > w && x < c.H - w && y > w && y < c.B - w || Corner(x, y, c.H, c.B, r))); }
         else { int k = 0; foreach (var r in c.Rects()) { double cx = (r[0] + r[1]) / 2; int kk = k++; steel.Add(Prism("column", new P3(r[0], r[2], z0), X, Y, Z, r[1] - r[0], r[3] - r[2], h, kk == 2 ? null : (x, y) => { double yy = y + r[2], s = yy > c.Web1 ? yy - c.Web1 : yy < c.Web0 ? c.Web0 - yy : 0, t = c.TfAt(s); return kk == 0 ? x > t : (r[1] - r[0]) - x > t; })); } }
-        foreach (var q in l.Plates) steel.Add(Prism(q.Id, q.O, q.U, q.V, q.N, q.L, q.W, q.T, (x, y) => q.Cuts.Any(k => (k.u ? q.L - x : x) / k.cu + (k.v ? q.W - y : y) / k.cv < 1), q));
+        foreach (var q in l.Plates) steel.Add(Prism(q.Id, q.O, q.U, q.V, q.N, q.L, q.W, q.T, (x, y) => q.Cuts.Any(k => (k.u ? q.L - x : x) / k.cu + (k.v ? q.W - y : y) / k.cv < 1) || q.Round && Math.Pow(x - q.L / 2, 2) + Math.Pow(y - q.L / 2, 2) > q.L * q.L / 4, q));
         foreach (var a in l.Angles) { steel.Add(Prism(a.Id, a.Heel, a.Axis, a.DirA, a.DirB, a.Len, a.A, a.T, null, a)); steel.Add(Prism(a.Id, a.Heel, a.Axis, a.DirB, a.DirA, a.Len, a.B, a.T, null, a)); }
         for (int i = 0; i < steel.Count; i++) for (int j = 0; j < i; j++) if (steel[i].Name != steel[j].Name) { double v = Common(steel[i], steel[j]); if (v > 50) bad.Add($"{steel[j].Name} / {steel[i].Name} overlap {v:0} mm3"); }
         var fixings = new List<Body>(); int n = 0;
@@ -98,6 +98,15 @@ static class Program
                 var two = new ParamSet(r); foreach (var k in fields.Where(k => k.Kind == FieldKind.Number && k.Inner == null)) two.Set(k.Key, Math.Round(r.D(k.Key), 2)); BaseRules.Evaluate(code, b, two);
                 foreach (var f in fields.Where(f => f.Inner != null)) if (Math.Abs(two.D(f.Key) - r.D(f.Key)) > 0.0051) { wrong++; Console.WriteLine($"{code} {name} {g.Key}+10: BAD {f.Key} {r.D(f.Key)} becomes {two.D(f.Key)} when opened again"); }
             }
+            // every shape of the plate with 4 and 8 anchors: the usual one follows the number of anchors, a chosen one stays
+            if (fields.Any(f => f.Key == "psh")) foreach (bool n8 in new[] { false, true }) foreach (var sh in new[] { "" }.Concat(Builder.Shapes))
+            {
+                var v = new ParamSet(p); v.Set("n8", n8); var free = new HashSet<string>(all); if (sh != "") { v["psh"] = sh; free.Remove("psh"); } var r = auto.Solve(new ParamSet(p), v, free); string id = $" {(n8 ? 8 : 4)} {(sh == "" ? "auto" : sh)}";
+                if (r.S("psh") != (sh == "" ? n8 ? "Round" : "Square" : sh)) { wrong++; Console.WriteLine($"{code} {name}{id}: BAD shape {r.S("psh")}"); }
+                var e = BaseRules.Evaluate(code, b, r).Where(z => z.Level >= Severity.Warning).ToList(); if (!e.Any(z => z.Level >= Severity.Error)) Look(id, r);   // eight anchors round a thin tube: the plugin refuses them
+                if (e.Count > 0) Console.WriteLine($"{code} {name}{id}: " + string.Join(" | ", e.Select(z => z.Level + " " + z.Text)));
+                if (verbose) Console.WriteLine($"{code} {name}{id}: L {r.D("bl")}, ax {r.D("ax")}, ex {r.D("ex")}");
+            }
             // every side; V3 also with one angle, through the same solver as the window
             if (code == "V3" || code == "V4" || code == "V6") foreach (var side in b.Plan().Names)
             {
@@ -136,6 +145,7 @@ static class Program
                     if (gone.Count + touch > 0) { bad++; Console.WriteLine($"sketch {code} {name} side {side}: not shown {string.Join(",", gone)}; touching {touch}"); }
                     sb.Append($"<div>{code} {name} {side}<br>"); foreach (var (v, sk) in vs) sb.Append($"<figure>{sk.ToSvg(500, null, num)}<figcaption>{v}</figcaption></figure>"); sb.Append("</div>");
                 }
+                if (fields.Any(f => f.Key == "psh")) foreach (var sh in Builder.Shapes) { var q = new ParamSet(p); q["psh"] = sh; BaseRules.Evaluate(code, b, q); sb.Append($"<figure>{BaseSketches.Of(code, b, q)[0].sketch.ToSvg(500, null, k => fields.FirstOrDefault(f => f.Key == k) is FieldDef f ? f.Shown(q.S(k)) : null)}<figcaption>{code} {sh}</figcaption></figure>"); }
                 sb.Append($"<div>{code} {name}<br>"); foreach (var (v, sk) in views) sb.Append($"<figure>{sk.ToSvg(500, null, num)}<figcaption>{v}</figcaption></figure>"); sb.Append("</div>");
             }
             System.IO.File.WriteAllText(html, sb.ToString()); Console.WriteLine($"{bad} sketches with remarks");
