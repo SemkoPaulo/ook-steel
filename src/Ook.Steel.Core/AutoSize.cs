@@ -361,7 +361,9 @@ namespace Ook.Steel.Core
                 var b = new ParamSet(p); if (count != null) b.Set(count.Key, n);
                 // the size is a sum of the lengths: measure how often each one counts
                 double sb = Size(b, size);
-                var a = lens.Select(f => { var t = new ParamSet(b); t.Set(f.Key, b.D(f.Key) + 100); return Math.Round((Size(t, size) - sb) / 100 * 2) / 2; }).ToArray();
+                var a = lens.Select(f => { var t = new ParamSet(b); t.Set(f.Key, b.D(f.Key) + 100);
+                    double by = (Size(t, size) - sb) / 100, half = Math.Round(by * 2) / 2; return Math.Abs(by - half) < 0.02 ? half : by;   // anchors on a circle: 0.924 of the diameter
+                }).ToArray();
                 double rest = target - sb;
                 void Add(params (int i, double d)[] ch)
                 {

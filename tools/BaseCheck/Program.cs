@@ -11,7 +11,7 @@ static class Program
     static Sec Q(double h, double b, double t) => new Sec { S = Shape.Q, H = h, B = b, Wall = t, Cr = t > 6 ? 2.5 * t : 2 * t };
     static Sec O(double d, double t) => new Sec { S = Shape.O, H = d, B = d, Wall = t };
     static readonly (string, Sec)[] All = {
-        ("IPE100", I(100,55,4.1,5.7,7)), ("IPE160", I(160,82,5,7.4,9)), ("HEA100", I(96,100,5,8,12)), ("HEA140", I(133,140,5.5,8.5,12)), ("HEB140", I(140,140,7,12,12)), ("HEB200", I(200,200,9,15,18)), ("IPE300", I(300,150,7.1,10.7,15)), ("HEA300", I(290,300,8.5,14,27)), ("HEB400", I(400,300,13.5,24,27)), ("IPE600", I(600,220,12,19,24)), ("HEA800", I(790,300,15,28,30)),
+        ("IPE100", I(100,55,4.1,5.7,7)), ("IPE160", I(160,82,5,7.4,9)), ("HEA100", I(96,100,5,8,12)), ("HEA140", I(133,140,5.5,8.5,12)), ("HEB140", I(140,140,7,12,12)), ("HEB200", I(200,200,9,15,18)), ("IPE300", I(300,150,7.1,10.7,15)), ("HEA300", I(290,300,8.5,14,27)),  ("30K1", I(298,299,9,14,18)), ("HEB400", I(400,300,13.5,24,27)), ("IPE600", I(600,220,12,19,24)), ("HEA800", I(790,300,15,28,30)),
         ("UPN80", Ch(80,45,6,8,8,6.6)), ("UPN100", Ch(100,50,6,8.5,8.5,6.8)), ("UPN140", Ch(140,60,7,10,10,8)), ("UPE200", Ch(200,80,6,11,13,11)), ("UPN300", Ch(300,100,10,16,16,12)),
         ("SHS60x4", Q(60,60,4)), ("SHS80x5", Q(80,80,5)), ("SHS100x5", Q(100,100,5)), ("RHS150x100x6", Q(150,100,6)), ("SHS150x8", Q(150,150,8)), ("RHS100x200x8", Q(200,100,8)), ("SHS200x10", Q(200,200,10)), ("SHS300x10", Q(300,300,10)), ("SHS400x16", Q(400,400,16)),
         ("CHS76x4", O(76.1,4)), ("CHS114x5", O(114.3,5)), ("CHS168x8", O(168.3,8)), ("CHS219x8", O(219.1,8)), ("CHS323x10", O(323.9,10)), ("CHS508x12", O(508,12)) };
@@ -81,6 +81,16 @@ static class Program
             var fail = BaseRules.Evaluate(code, b, p).Where(k => k.Level >= Severity.Warning).ToList();
             void Look(string what, ParamSet q) { runs++; var x = BaseRules.Of(code, b, q); var bad = Geometry(code, c, q, x, x.Make()); if (bad.Count > 0) { wrong++; Console.WriteLine($"{code} {name}{what}: BAD " + string.Join("; ", bad.Take(6))); } }
             Look("", p); if (fields.Any(f => f.Key == "key")) { var k = new ParamSet(p); k.Set("key", true); k.Set("cage", true); k.Set("cg2", true); k = auto.Tune(k, new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number || f.Kind == FieldKind.Choice).Select(f => f.Key))); var e = BaseRules.Evaluate(code, b, k).Where(z => z.Level == Severity.Error).ToList(); if (e.Count == 0) Look(" +key+cage", k); else if (verbose) Console.WriteLine($"{code} {name} +key: {e[0].Text}"); }
+            // as the Revit test does it: key and cage switched on with the automatic sizes as they are
+            var all = new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number || f.Kind == FieldKind.Choice).Select(f => f.Key));
+            if (fields.Any(f => f.Key == "key")) { var k = new ParamSet(p); k.Set("key", true); if (BaseRules.Evaluate(code, b, k).FirstOrDefault(z => z.Level >= Severity.Error) is Check z1) { wrong++; Console.WriteLine($"{code} {name} key: BAD {z1.Text}"); } }
+            // plate sizes typed by hand: reached, no end without a reason, and the same automatic sizes when they are read back with two decimals
+            foreach (var f in fields.Where(f => f.Inner != null))
+            {
+                double s0 = p.D(f.Key); var free = new HashSet<string>(all); free.Remove(f.Key); var (lo, hi, loWhy, hiWhy) = auto.Range(p, f, free); if (!double.IsInfinity(hi) && string.IsNullOrEmpty(hiWhy)) { wrong++; Console.WriteLine($"{code} {name} {f.Key}: BAD ends at {hi} without a reason"); }
+                double to = Math.Min(hi, s0 + 200); var v = new ParamSet(p); v.Set(f.Key, to); var r = auto.Solve(new ParamSet(p), v, free); if (Math.Abs(r.D(f.Key) - to) > 0.06) { wrong++; Console.WriteLine($"{code} {name} {f.Key}: BAD {to} typed, {r.D(f.Key)} comes out"); }
+                var two = new ParamSet(p); foreach (var g in fields.Where(g => g.Kind == FieldKind.Number && g.Inner == null)) two.Set(g.Key, Math.Round(p.D(g.Key), 2)); BaseRules.Evaluate(code, b, two); if (Math.Abs(two.D(f.Key) - s0) > 0.005) { wrong++; Console.WriteLine($"{code} {name} {f.Key}: BAD {s0} becomes {two.D(f.Key)} when its parts are rounded"); }
+            }
             // every side; V3 also with one angle, through the same solver as the window
             if (code == "V3" || code == "V4" || code == "V6") foreach (var side in b.Plan().Names)
             {

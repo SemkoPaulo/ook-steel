@@ -126,7 +126,8 @@ namespace Ook.Steel.ColumnBase
         /// <summary>Round tube with anchors on a circle: ax is the diameter of the circle.</summary>
         public bool Circle => C.S == Shape.O && (Code == "B4" || Code == "B5" || Code == "B7");
         double CircleK => Math.Cos(Math.PI / Count);
-        public double PlateL => Circle ? (Code == "B7" ? D("ax") : D("ax") * CircleK) + 2 * D("ex") : Modes(Code, C.S).x == 'A' ? D("ax") + 2 * D("ex") : C.H + 2 * D("ox");
+        /// <summary>Anchors on a circle: in steps of 0.05 mm, so that the length does not change when its parts are read from the window with two decimals.</summary>
+        public double PlateL => Circle ? Math.Round(((Code == "B7" ? D("ax") : D("ax") * CircleK) + 2 * D("ex")) * 20) / 20 : Modes(Code, C.S).x == 'A' ? D("ax") + 2 * D("ex") : C.H + 2 * D("ox");
         public double PlateW => Circle ? PlateL : Modes(Code, C.S).y == 'A' ? (Code == "B5" && C.S == Shape.Q && P.B("n8") || Code == "B7" && C.S == Shape.Q ? D("ax") - C.H + C.B : Code == "B7" && P.I("nc") < 2 ? 0 : D("ay")) + 2 * D("ey") : (C.S == Shape.O ? C.H : C.B) + 2 * D("oy");
 
         // ---------------- building blocks ----------------

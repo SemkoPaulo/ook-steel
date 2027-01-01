@@ -205,11 +205,19 @@ namespace Ook.Steel.ColumnBase
             p.Set("hef", hef);
             // grout and options
             bool g = HasBase(code); p.Set("grout", g); p.Set("lev", g && cast); p.Set("gth", GroutFor(d, g && cast)); if (g && !cast) p.Set("gth", Math.Max(25, Math.Min(40, Math.Floor(0.04 * Math.Min(Size(code, b, p, true), Size(code, b, p, false))) * 5))); p.Set("key", false); p.Set("cage", false); p["cgl"] = d <= 24 ? "L50x5" : d <= 36 ? "L70x7" : "L100x10"; p.Set("cg2", false);
-            double kw = Math.Max(80, Math.Min(160, Math.Round(h * 0.4 / 10) * 10)); p.Set("keyw", kw); p.Set("keyh", p.D("gth") + 100); p["keyt"] = "12"; if (Angled(code)) p["face"] = b.Side0 ?? b.Sides[0];
+            p.Set("keyh", p.D("gth") + 100); p["keyt"] = "12"; if (g) { double kw = KeyWidth(code, c, p); p.Set("keyw", kw); if (kw < 48) p["keyt"] = "10"; } if (Angled(code)) p["face"] = b.Side0 ?? b.Sides[0];
             Evaluate(code, b, p); return p;
         }
         /// <summary>V6: gap between the face of the post and the edge of the slab in the model; null: no slab found.</summary>
         static double? GapNow(BaseData b, string side) => double.IsNaN(b.SlabEdge) || side == null ? (double?)null : Math.Round(b.SlabEdge - (Math.Abs(b.YawOf(side) % 180) < 1 ? b.C.H : b.C.B) / 2, 1);
+        /// <summary>Width of the shear key: 0.4 of the column depth, 80 to 160, less where the anchors stand close (B2, H sections in B1).</summary>
+        static double KeyWidth(string code, Sec c, ParamSet p)
+        {
+            double w = Math.Max(80, Math.Min(160, Math.Round(c.D * 0.4 / 10) * 10)); var x = new Builder(code, c, p); var at = x.Make().At; if (at.Count == 0) return w;
+            double room = 2 * (at.Min(k => Math.Max(Math.Abs(k.x), Math.Abs(k.y))) - KeyClear(x)); return Math.Max(40, Math.Min(w, Math.Floor(room) < 50 ? Math.Floor(room) : Math.Floor(room / 5) * 5));
+        }
+        /// <summary>Least distance from the axis of an anchor to the shear key: its nut or hole, the weld of the key and 5 mm.</summary>
+        static double KeyClear(Builder x) => (x.LevelNut ? x.An.D2 / 2 : x.Hole / 2) + 5 + x.Kr;
         static double Wide(string code, Sec c) => code == "V3" ? c.B : c.H;
         static ParamSet With(ParamSet p, string k, double v) { var q = new ParamSet(p); q.Set(k, v); return q; }
         static double Size(string code, BaseData b, ParamSet p, bool length) { var x = new Builder(code, b.C, p); return length ? x.PlateL : x.PlateW; }
@@ -279,7 +287,7 @@ namespace Ook.Steel.ColumnBase
                 if (PostOnly(code)) Pick("Welds", "weldAt", "Weld type", new List<string> { "Shop", "Site" }, "", "welds");
             }
             else { Tick("Welds", "welds", "Build welds"); if (code == "V5") F("Welds", "kfr", "Weld leg, upright plates", "kf2"); else L.RemoveAll(f => f.Key == "welds"); }
-            if (code[0] == 'B') { Tick("Shear key", "key", "Shear key under the plate"); F("Shear key", "keyw", "Shear key width", "", "key"); F("Shear key", "keyh", "Shear key length below the plate", "", "key"); Pick("Shear key", "keyt", "Shear key thickness", Thick, "", "key"); }
+            if (code[0] == 'B') { Tick("Shear key", "key", "Shear key under the plate"); F("Shear key", "keyw", "Shear key width", "", "key"); L[L.Count - 1].Follow = p => p.B("key") ? U.F(KeyWidth(code, b.C, p)) : null; F("Shear key", "keyh", "Shear key length below the plate", "", "key"); Pick("Shear key", "keyt", "Shear key thickness", Thick, "", "key"); }
             if (code != "V1" && plate && code != "V5") { Tick("Anchor cage", "cage", "Anchor cage of angles"); Tick("Anchor cage", "cg2", "Two tiers", "cage"); Pick("Anchor cage", "cgl", "Cage angle", AngleFamily.Equal.Where(x => x.A >= 40 && x.A <= 120).Select(x => x.Name).ToList(), "", "cage"); }
             return L;
         }

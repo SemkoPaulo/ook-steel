@@ -83,7 +83,7 @@ namespace Ook.Steel.Core.Storage
         }
 
         internal static readonly ExtensibleStorageFilter Filter = new ExtensibleStorageFilter(SchemaGuid);
-        internal static string Join(IEnumerable<ElementId> ids) => string.Join(";", ids.Select(i => Ids.Value(i).ToString(CultureInfo.InvariantCulture)));
+        public static string Join(IEnumerable<ElementId> ids) => string.Join(";", ids.Select(i => Ids.Value(i).ToString(CultureInfo.InvariantCulture)));
         internal static List<ElementId> Split(string s) => (s ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(x => Ids.Make(long.Parse(x, CultureInfo.InvariantCulture))).ToList();
 

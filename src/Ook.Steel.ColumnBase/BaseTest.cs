@@ -96,7 +96,8 @@ namespace Ook.Steel.ColumnBase
                 if (errs.Count > 0) Bad(name + ": " + string.Join(" | ", errs.Distinct().Take(8)) + info); else { ok++; Say("OK " + name + info); }
 
                 // a column at 3° leans over the leg of its weld by less than half a millimetre: Revit counts that as an overlap
-                IEnumerable<string> Verify(Document q, ConnectionRecord r, string stage) => SelfTest.Verify(q, r, stage).Where(e => !(c.Leans && e.Contains(" overlaps ") && e.Contains("Weld") && e.Contains(Ids.Value(col.Id).ToString())));
+                IEnumerable<string> Verify(Document q, ConnectionRecord r, string stage) => SelfTest.Verify(q, r, stage).Where(e => !(c.Leans && e.Contains(" overlaps ") && e.Contains("Weld") && e.Contains(Ids.Value(col.Id).ToString()) && Volume3(e) < 6 * (c.C.H + c.C.B)));
+                double Volume3(string e) { var v = System.Text.RegularExpressions.Regex.Match(e, @"by ([\d.,]+) mm³"); return v.Success && U.TryParse(v.Groups[1].Value, out var x) ? x : 1e9; }
                 void Place(string stage)
                 {
                     var l = BaseRules.Of(code, c, rec.Params).Make(); if (l.Bottom is double z && Math.Abs(U.Mm(ColumnBottom.Level(col) - c.O.Z) - z) > 0.5) errs.Add(stage + ": lower end at the wrong level");
