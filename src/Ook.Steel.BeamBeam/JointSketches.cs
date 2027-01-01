@@ -29,9 +29,10 @@ namespace Ook.Steel.BeamBeam
             return JointData.Of(code, main, beam, code[0] == 'M' || code == "L2" ? B(s, new P3(0, 0, z), Ex * -1, Ez, code == "L2" ? 5 : 0, 2000) : null);
         }
 
-        public static IList<(string name, Sketch sketch)> Of(string code, JointData d)
+        /// <summary>typed: the values of the window, for the ticks that change the picture (Redraw).</summary>
+        public static IList<(string name, Sketch sketch)> Of(string code, JointData d, ParamSet typed = null)
         {
-            d = d ?? Typical(code); var p = JointRules.Defaults(code, d); var x = JointRules.Of(code, d, p); var l = x.Make(); var fields = JointRules.Fields(code, d);
+            d = d ?? Typical(code); var p = JointRules.Defaults(code, d); if (typed != null && typed.B("bl2")) p.Set("bl2", true); var x = JointRules.Of(code, d, p); var l = x.Make(); var fields = JointRules.Fields(code, d);
             var syms = new Dictionary<string, string>(); foreach (var f in fields.Where(f => f.Sym != "" && f.Applies(fields, p))) if (!syms.ContainsKey(f.Key)) syms[f.Key] = f.Sym;
             var res = new List<(string, Sketch)>(); var done = new HashSet<string>();
             // every size once, in the view that shows it best: the views are taken in the order of the number of their sizes

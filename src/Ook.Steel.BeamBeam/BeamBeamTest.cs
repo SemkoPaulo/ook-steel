@@ -33,7 +33,8 @@ namespace Ook.Steel.BeamBeam
             yield return ("both sides", g, 't', new[] { main('I', 400), beam('I', 240), beam('I', 240, 0, -1) });
             yield return ("low beam", "G1,G3,G4,G5,G6", 'c', new[] { main('I', 400), beam('I', 160) });
             yield return ("end of the main beam", "G1,G5,G6", 't', new[] { main('I', 300, 0), beam('I', 200) });
-            yield return ("skew 30", "G1,G4", 't', new[] { main('I', 400), beam('I', 200, 0, 1, 2000 * T30) });
+            yield return ("skew 30", "G1,G4,G5", 't', new[] { main('I', 400), beam('I', 200, 0, 1, 2000 * T30) });
+            yield return ("skew 30, both sides", "G5", 't', new[] { main('I', 400), beam('I', 200, 0, 1, 2000 * T30), beam('I', 200, 0, -1, -2000 * T30) });
             yield return ("slope 15 up", "G1,G4", 'c', new[] { main('I', 400), beam('I', 200, 0, 1, 0, 2000 * T15) });
             yield return ("slope 15, both sides in one line", "G1,G4", 'c', new[] { main('I', 400), beam('I', 200, 0, 1, 0, -2000 * T15), beam('I', 200, 0, -1, 0, 2000 * T15) });
             yield return ("channels", "G1,G3,G5,G6", 't', new[] { main('U', 200), beam('U', 120) });
@@ -128,6 +129,12 @@ namespace Ook.Steel.BeamBeam
                 {
                     var again = rec.Members.Select(doc.GetElement).ToList(); var c2 = (JointCtx)type.Analyze(doc, again); if (c2.Two != c.Two || (c2.J.O - c.J.O).Dot(c2.J.O - c.J.O) > 0.01 || Math.Abs(c2.J.S.T0 - c.J.S.T0) > 0.1 || Math.Abs(c2.J.M.T0 - c.J.M.T0) > 0.1) errs.Add($"after the build the members are read in another way: {U.F(c2.J.S.T0)} / {U.F(c.J.S.T0)}, {U.F(c2.J.M.T0)} / {U.F(c.J.M.T0)}");
                     rec = Flow.Run(doc, type, again, new ParamSet(rec.Params), rec, type.Title); errs.AddRange(Parts(rec, "rebuild")); string second = string.Join(";", made.Select(Print)); if (first != second) errs.Add("built again the members differ: " + first + " / " + second);
+                    // the tick for a second line of bolts, with the sizes the window gives
+                    if (type.Fields(doc, c).Any(f => f.Key == "bl2"))
+                    {
+                        var rule = new ConnTemplate { Kind = type.Kind, Name = "", Values = new ParamSet(p) { ["bl2"] = "1" }, Auto = new HashSet<string>(type.Fields(doc, c).Where(f => f.Kind == FieldKind.Number).Select(f => f.Key)) }; var q = AutoSize.Resolve(rule, type, doc, c); q.Remove(Templates.Key); int bolts = JointRules.Of(code, c, p).Make().Bolts.Count;
+                        if (Check.Blocking(type.Evaluate(c, q), q) is Check n2) Say(name + " two lines: " + n2.Text); else { rec = Flow.Run(doc, type, m, q, rec, type.Title); errs.AddRange(Parts(rec, "two lines")); int now = JointRules.Of(code, c, q).Make().Bolts.Count; Log.Write($"BEAMTEST {name}: bolts {bolts} > {now}"); }
+                    }
                     var parts = rec.Parts.ToList(); using (var t = new Transaction(doc, "delete")) { SelfTest.Quiet(t); t.Start(); type.Restore(doc, rec); Flow.DeleteParts(doc, rec); if (t.Commit() != TransactionStatus.Committed) errs.Add("not deleted"); }
                     if (parts.Any(i => doc.GetElement(i) != null)) errs.Add("parts left after deleting"); for (int i = 0; i < made.Count; i++) if (!Same(Print(made[i]), before[i])) errs.Add($"member {i + 1} is not as before: {before[i]} / {Print(made[i])}");
                 }

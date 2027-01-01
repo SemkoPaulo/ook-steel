@@ -220,7 +220,7 @@ namespace Ook.Steel.BeamBeam
         void Fin(Side s, double xEnd, bool full, bool small = false)
         {
             var c = s.C; double tp = D(small ? "tf2" : "tp"), xw = Xw(s), i = PlateSide(s), wf = i > 0 ? c.Web1 : c.Web0, w2 = wf + i * tp; int rows = small ? 2 : Rows; double hp = PlateH(rows), e1 = D("e1"), e2 = D("e2"), p1 = D("p1");
-            double sEnd = Math.Max(s.S(xEnd, c.Web0), s.S(xEnd, c.Web1)), sb = sEnd + D("eb"), s1 = sb + e2, s0 = Math.Min(s.S(xw, wf), s.S(xw, w2)); End(s, xEnd); var z = Web(s, xEnd, s1);
+            double sEnd = Math.Max(s.S(xEnd, c.Web0), s.S(xEnd, c.Web1)), sb = sEnd + D("eb"), s2 = sb + (!small && P.B("bl2") ? D("p2") : 0), s1 = s2 + e2, s0 = Math.Min(s.S(xw, wf), s.S(xw, w2)); End(s, xEnd); var z = Web(s, xEnd, s1);
             double zt = s.Top(sb) - D("top"), zb = zt - hp, flat = FlatHi(s); bool skew = Math.Abs(s.A.Y) > 0.002; var W = s.B.W * i; string id = "fin" + s.K, what = "plate"; double foot = Math.Max(s.S(xw, wf), s.S(xw, w2));
             // full depth between the flanges of the main beam, only the part before them is lower
             double lo = full ? -Zin : zb, hi = full ? Zin : zt; var o = s.Pt(s0, wf, lo); var pl = Slab(s, id, o, s.A, Z, s1 - s0, hi - lo, W, tp, PartRole.Cover);
@@ -248,11 +248,11 @@ namespace Ook.Steel.BeamBeam
                 if (xEnd < Xf(s) || Flat(s)) { double qx = skew ? Math.Max(0, W.X) : 0, need = !Welds ? 2 : qx > 0 ? Kf * (qx / s.A.X + 1) * s.A.X : Kf; Least("Beam end clear of the plate weld", xEnd - xw, need + 0.5); }
                 L.Room(flat, -flat); Least("Plate on the flat part of the main web, room", Math.Min(flat - zt, zb + flat), 0);
             }
-            foreach (var k in Enumerable.Range(0, rows)) Bolt(s, id, s.Pt(sb, w2, zt - e1 - k * p1), W, Z, tp + c.Tw);
+            foreach (var at in s2 > sb ? new[] { sb, s2 } : new[] { sb }) foreach (var k in Enumerable.Range(0, rows)) Bolt(s, id, s.Pt(at, w2, zt - e1 - k * p1), W, Z, tp + c.Tw);
             L.Room(z.Hi, z.Lo); Least("Plate clear of the flanges and notches of the beam, room above", z.Hi - zt, 0); Least("Plate clear of the flanges and notches of the beam, room below", zb - z.Lo, 0);
             WeldRule("Plate weld", Kf, tp, Wall, hp); if (hp < 0.6 * c.H && !small) Note($"Plate length {F(hp)} is below 0.6·h = {F(0.6 * c.H)}: hold the beam against twisting (SCI P358)");
             if (s.K > 0) return;
-            Tag(1, small ? "tf2" : "tp", s.Pt(s1, (wf + w2) / 2, 0), s); Dim(0, "gap", s.Pt(s.S(full || Code == "G4" ? Xf(s) : xw), 0, z.Lo), s.Pt(s.S(xEnd), 0, z.Lo), s); double low = zt - e1 - (rows - 1) * p1; Dim(0, "eb", s.Pt(sEnd, 0, low), s.Pt(sb, 0, low), s); Dim(0, "e2", s.Pt(sb, 0, low), s.Pt(s1, 0, low), s);
+            Tag(1, small ? "tf2" : "tp", s.Pt(s1, (wf + w2) / 2, 0), s); Dim(0, "gap", s.Pt(s.S(full || Code == "G4" ? Xf(s) : xw), 0, z.Lo), s.Pt(s.S(xEnd), 0, z.Lo), s); double low = zt - e1 - (rows - 1) * p1; Dim(0, "eb", s.Pt(sEnd, 0, low), s.Pt(sb, 0, low), s); Dim(0, "e2", s.Pt(s2, 0, low), s.Pt(s1, 0, low), s); if (s2 > sb) Dim(0, "p2", s.Pt(sb, 0, low), s.Pt(s2, 0, low), s);
             Dim(0, "e1", s.Pt(s1, 0, low), s.Pt(s1, 0, zb), s); if (rows > 1) Dim(0, "p1", s.Pt(s1, 0, low), s.Pt(s1, 0, low + p1), s); Dim(0, "info_H", s.Pt(s1, 0, zb), s.Pt(s1, 0, zt), s); Dim(0, "top", s.Pt(sb, 0, zt), s.Pt(sb, 0, s.Top(sb)), s); Tag(1, "kf", new P3(xw, s.B.P.Y + w2 * s.B.W.Y, 0), s);
         }
 
@@ -277,20 +277,41 @@ namespace Ook.Steel.BeamBeam
         {
             foreach (var s in Sides) { double f = FlatHi(s); L.Room(f, -f); Least($"{what} on the flat part of the main web, room", Math.Min(f - zt, zt - h + f), 0); }
             L.Room(z.Min(q => q.Hi), z.Max(q => q.Lo)); Least($"{what} clear of the flanges and notches of the beam, room above", z.Min(q => q.Hi) - zt, 0); Least($"{what} clear of the flanges and notches of the beam, room below", zt - h - z.Max(q => q.Lo), 0);
-            if (Sides.Count > 1) { double off = Math.Abs(Yc(Sides[0]) * Sides[0].I - Yc(Sides[1]) * Sides[1].I); Rule(off <= 2, Severity.Error, $"Webs of the two beams in one line: {F(off)} ≤ 2"); }
+            if (Sides.Count > 1) { double off = Math.Abs(YAt(Sides[0], 0) * Sides[0].I - YAt(Sides[1], 0) * Sides[1].I); Rule(off <= 2, Severity.Error, $"Webs of the two beams in one line: {F(off)} ≤ 2"); }
         }
         static double Yc(Side s) => s.B.P.Y + s.WebMid * s.B.W.Y;
+        /// <summary>Where the web of a beam (its middle, or the line w across it) crosses the plane x; a beam at an angle in plan is there beside its axis.</summary>
+        static double YAt(Side s, double x, double? w = null) { double q = w ?? s.WebMid; return s.Pt(s.S(x, q), q, 0).Y; }
+        static bool Turned(Side s) => Math.Abs(s.A.Y) > 0.002;
+        /// <summary>G5: middle of the bolts and plates, in the frame of a side. Beams in one line that cross the main beam at an angle meet its web beside each other: the bolts they share stand in the middle.</summary>
+        double MidOf(Side s, double t) => s.I * (!Sides.Any(Turned) ? Yc(Sides[0]) * Sides[0].I : Sides.Average(q => q.I * YAt(q, Xw(q) + t)));
+        /// <summary>G5: free distance from the bolts of a plate to the web of its beam and the weld there; a beam at an angle leans over the nuts on its acute side.</summary>
+        double BesideWeb(Side s, double t, double g, double leg, int d)
+        {
+            double x0 = Xw(s) + t, y0 = MidOf(s, t), least = 1e9; var set = AnchorSizes.All[d]; double reach = Turned(s) ? set.H + set.M + 0.5 * d : 0;
+            foreach (var i in Sg) foreach (var (r, k) in new[] { (0.0, leg / s.A.X), (reach, 0.0) })
+                foreach (var w in new[] { s.C.Web0, s.C.Web1 }) least = Math.Min(least, i * (y0 + i * g / 2 - YAt(s, x0 + r, w)) - k - Nut(d));
+            return least;
+        }
+        /// <summary>G5: least gauge that leaves 1 mm there.</summary>
+        public double GaugeLeast(double t, int leg, int d) => Sides.Max(s => 2 * (1 - BesideWeb(s, t, 0, leg, d)));
 
         void EndPlates()
         {
             double t = D("tp"), g = D("g"), h = PlateH(Rows), b = g + 2 * D("e2"), e1 = D("e1"), p1 = D("p1"); var (zt, z) = Common(t, t + 1); Together(zt, h, z, "End plate"); double grip = Wall + t * Sides.Count;
             foreach (var s in Sides)
             {
-                double xw = Xw(s), y = Yc(s), tw = s.C.Tw; string id = "ep" + s.K; Slab(s, id, new P3(xw, y - b / 2, zt - h), Y, Z, b, h, X, t, PartRole.End); foreach (var i in Sg) Weld(s, "end", id, new P3(xw + t, y + i * tw / 2, zt - h + 1), Z, X, Y * i, h - 2, Kf);
+                double xw = Xw(s), tw = s.C.Tw, y = Turned(s) ? MidOf(s, t) : Yc(s); string id = "ep" + s.K; Slab(s, id, new P3(xw, y - b / 2, zt - h), Y, Z, b, h, X, t, PartRole.End);
+                foreach (var i in Sg)
+                {
+                    double w = i * s.B.W.Y > 0 ? s.C.Web1 : s.C.Web0; var q = s.B.W * (i * s.B.W.Y > 0 ? 1 : -1); var at = new P3(xw + t, YAt(s, xw + t, w), zt - h + 1);
+                    if (q.X > -0.002) Weld(s, "end", id, at, Z, X, Y * i, h - 2, Kf);
+                    else Weld(s, "end", "s", at + s.A * (Kf * -q.X / s.A.X), Z, q, s.A, h - 2, Kf);   // acute: the weld lies on the web, its toe at the plate (as at a skew fin plate)
+                }
                 if (s.K == 0) for (int k = 0; k < Rows; k++) foreach (var i in Sg) Bolt(s, id, new P3(xw + t, y + i * g / 2, zt - e1 - k * p1), X, Z, grip);
-                Least("Beam web on the end plate: bolt beside the weld", g / 2 - tw / 2 - Leg(Kf) - Nut(Dia), 1); Rule(h >= 0.6 * s.C.H - 0.05, Severity.Warning, $"End plate length {F(h)} ≥ 0.6·h = {F(0.6 * s.C.H)} (SCI P358)"); WeldRule("End plate weld", Kf, t, tw, h - 2);
+                Least(Turned(s) ? "Bolts beside the beam web, which leans over them, and its weld" : "Beam web on the end plate: bolt beside the weld", BesideWeb(s, t, g, Leg(Kf), Dia), 1); Rule(h >= 0.6 * s.C.H - 0.05, Severity.Warning, $"End plate length {F(h)} ≥ 0.6·h = {F(0.6 * s.C.H)} (SCI P358)"); WeldRule("End plate weld", Kf, t, tw, h - 2);
             }
-            var f = Sides[0]; double x = Xw(f), yc = Yc(f), low = zt - h; Tag(0, "tp", new P3(x + t / 2, 0, zt), f); Tag(1, "kf", new P3(x + t, yc + f.C.Tw / 2, 0), f); Dim(2, "g", new P3(x, yc - g / 2, low + e1), new P3(x, yc + g / 2, low + e1)); Dim(2, "e2", new P3(x, yc + g / 2, low + e1), new P3(x, yc + b / 2, low + e1)); Dim(2, "e1", new P3(x, yc + b / 2, low), new P3(x, yc + b / 2, low + e1));
+            var f = Sides[0]; double x = Xw(f), yc = MidOf(f, t), low = zt - h; Tag(0, "tp", new P3(x + t / 2, 0, zt), f); Tag(1, "kf", new P3(x + t, YAt(f, x + t) + f.C.Tw / 2, 0), f); Dim(2, "g", new P3(x, yc - g / 2, low + e1), new P3(x, yc + g / 2, low + e1)); Dim(2, "e2", new P3(x, yc + g / 2, low + e1), new P3(x, yc + b / 2, low + e1)); Dim(2, "e1", new P3(x, yc + b / 2, low), new P3(x, yc + b / 2, low + e1));
             if (Rows > 1) Dim(2, "p1", new P3(x, yc + b / 2, low + e1), new P3(x, yc + b / 2, low + e1 + p1)); Dim(2, "info_H", new P3(x, yc + b / 2, low), new P3(x, yc + b / 2, zt)); Dim(2, "info_W", new P3(x, yc - b / 2, low), new P3(x, yc + b / 2, low)); Dim(0, "top", new P3(x + t, 0, zt), new P3(x + t, 0, f.Top(0)), f);
             Note("Full-height contact is not needed: a thin end plate lets the beam end turn (SCI P358)");
         }

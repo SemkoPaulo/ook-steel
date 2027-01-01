@@ -78,13 +78,13 @@ static class Program
             foreach (var m in fields.First(f => f.Key == "anc").Options) foreach (var k in fields.First(f => f.Key == "akind").Options) { var v = new ParamSet(p0) { ["anc"] = m, ["akind"] = k }; var r = auto.Solve(new ParamSet(p0), v, all); Console.WriteLine($"{m} {k}: plate {r.D("bl")} x {r.D("bw")} x {r.S("tp")}, ax {r.S("ax")}, ay {r.S("ay")}, ex {r.S("ex")}, ey {r.S("ey")}, hef {r.S("hef")}, grout {r.S("gth")}  " + string.Join(" | ", BaseRules.Evaluate(only, d, r).Where(q => q.Level >= Severity.Warning).Select(q => q.Text))); }
             return 0;
         }
-        if (args.Contains("hand"))   // every field typed by hand on all sections, the way the window does it: BaseCheck hand [code] [section] [-v]
+        if (args.Contains("hand"))   // every field typed by hand on all sections, the way the window does it: BaseCheck hand [edge] [code] [section] [-v]; edge: bases at the edge of the foundation
         {
             var say = new SortedDictionary<string, (int n, string first)>(); void Add(string key, string first) { say.TryGetValue(key, out var v); say[key] = (v.n + 1, v.first ?? first); }
             foreach (var code in BaseRules.Codes.Where(c => only == null || c == only)) foreach (var (name, c) in All.Where((s, i) => sec == null ? i % 2 == 0 : s.Item1 == sec))
             {
                 var d = new BaseData { C = c, Name = name, Now = 0 }; if (BaseRules.Refuse(code, d) != null) continue; var fields = BaseRules.Fields(code, d); var auto = new AutoSize(fields, v => BaseRules.Evaluate(code, d, v)); var all = new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number || f.Kind == FieldKind.Choice).Select(f => f.Key));
-                var p0 = BaseRules.Defaults(code, d); var b = auto.Tune(p0, all); int had = BaseRules.Evaluate(code, d, b).Count(k => k.Level == Severity.Error);
+                var p0 = BaseRules.Defaults(code, d); if (args.Contains("edge")) { if (!fields.Any(f => f.Key == "edge")) continue; all.Remove("face"); p0 = BaseRules.Defaults(code, d, false, new ParamSet { ["edge"] = "1", ["face"] = d.Sides[name.Length % 4] }); } var b = auto.Tune(p0, all); int had = BaseRules.Evaluate(code, d, b).Count(k => k.Level == Severity.Error);
                 foreach (var f in fields.Where(f => f.Kind != FieldKind.Info && f.Inner == null && f.Applies(fields, b)))
                 {
                     string now = b.S(f.Key); var vals = new List<string>(); if (f.Kind == FieldKind.Bool) vals.Add(b.B(f.Key) ? "0" : "1"); else if (f.Kind == FieldKind.Choice) { int i = f.Options.IndexOf(now); foreach (var t in new[] { i - 2, i - 1, i + 1, i + 2, f.Options.Count - 1 }) if (t >= 0 && t < f.Options.Count && t != i) vals.Add(f.Options[t]); }
@@ -136,6 +136,19 @@ static class Program
                 if (e.Count > 0) Console.WriteLine($"{code} {name}{id}: " + string.Join(" | ", e.Select(z => z.Level + " " + z.Text)));
                 if (verbose) Console.WriteLine($"{code} {name}{id}: L {r.D("bl")}, ax {r.D("ax")}, ex {r.D("ex")}");
             }
+            // at the edge of the foundation, towards every side, as ticked in the window; with the foundation itself ending at the plate; 10 mm more in every size
+            if (fields.Any(f => f.Key == "edge")) foreach (var side in b.EdgePlan().Names) foreach (var kind in new[] { null, "Bonded" })
+            {
+                var v = new ParamSet(p); v["face"] = side; v.Set("edge", true); var free = new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number || f.Kind == FieldKind.Choice && f.Key != "face").Select(f => f.Key)); if (kind != null) { v["akind"] = kind; free.Remove("akind"); }
+                var r = auto.Solve(new ParamSet(p), v, free); string id = $" edge {side} {kind}"; Look(id, r); var x = BaseRules.Of(code, b, r); var l = x.Make(); double a = b.EdgePlan().Face(side, out _) * Math.PI / 2, cx = Math.Round(Math.Cos(a)), cy = Math.Round(Math.Sin(a)), half = (cx != 0 ? c.H : c.S == Shape.O ? c.H : c.B) / 2;
+                double end = Math.Max((l.Base.O.X) * cx, (l.Base.O.X + l.Base.L) * cx) + Math.Max(l.Base.O.Y * cy, (l.Base.O.Y + l.Base.W) * cy);
+                if (l.Anchors.Count != 4 || !x.AtEdge) { wrong++; Console.WriteLine($"{code} {name}{id}: BAD {l.Anchors.Count} anchors"); }
+                if (Math.Abs(end - half - r.D("ce")) > 0.6 || l.At.Any(q => q.x * cx + q.y * cy > half + 0.1)) { wrong++; Console.WriteLine($"{code} {name}{id}: BAD plate ends {end - half:0.0} beyond the column, anchors at {string.Join(" ", l.At.Select(q => $"{q.x:0},{q.y:0}"))}"); }
+                if (Math.Abs(r.D("bl") / 5 - Math.Round(r.D("bl") / 5)) > 0.01 || Math.Abs(r.D("bw") / 5 - Math.Round(r.D("bw") / 5)) > 0.01) { wrong++; Console.WriteLine($"{code} {name}{id}: BAD plate {r.D("bl")} x {r.D("bw")}"); }
+                var e = BaseRules.Evaluate(code, b, r).Where(z => z.Level >= Severity.Warning).ToList(); if (e.Count > 0) Console.WriteLine($"{code} {name}{id}: " + string.Join(" | ", e.Select(z => z.Level + " " + z.Text)));
+                if (verbose) Console.WriteLine($"{code} {name}{id}: plate {r.D("bl")} x {r.D("bw")}, ax {r.D("ax")} ay {r.D("ay")} ee {r.D("ee")} ce {r.D("ce")} ex {r.D("ex")} ey {r.D("ey")} {r.S("anc")} hef {r.D("hef")}");
+                v.Set("edge", false); var off = auto.Solve(new ParamSet(p), v, free); if (kind == null && new[] { "ax", "ay", "ex", "ey", "bl", "bw" }.FirstOrDefault(k => Math.Abs(off.D(k) - p.D(k)) > 0.01) is string df) { wrong++; Console.WriteLine($"{code} {name}{id}: BAD the tick off again gives other sizes: {df} {p.D(df)} {off.D(df)}"); }
+            }
             // every side; V3 also with one angle, through the same solver as the window
             if (code == "V3" || code == "V4" || code == "V6") foreach (var side in b.Plan().Names)
             {
@@ -145,7 +158,7 @@ static class Program
                 double yaw = b.YawOf(side) * Math.PI / 180; var mid = l1.Angles[0]; if (code != "V6" && (mid.DirB.X * Math.Cos(yaw) + mid.DirB.Y * Math.Sin(yaw)) < 0.99) { wrong++; Console.WriteLine($"{code} {name} side {side}: BAD the angle is on another side"); }
                 v.Set("one", false); var back = auto.Solve(new ParamSet(p), v, free); if (code == "V3" && (back.S("na") != p.S("na") || back.S("la") != p.S("la"))) { wrong++; Console.WriteLine($"{code} {name}: BAD the tick off again gives other sizes"); }
             }
-            if (fail.Count > 0 || moved.Count > 0) { notes++; Console.WriteLine($"{code} {name}: {(moved.Count > 0 ? "auto " + string.Join(", ", moved) : "")} ({clock.ElapsedMilliseconds} ms) {string.Join(" | ", fail.Select(k => k.Level + " " + k.Text))}"); }
+            if (fail.Count > 0 || moved.Count > 0) { notes++; Console.WriteLine($"{code} {name}: {(moved.Count > 0 ? "auto " + string.Join(", ", moved) + " because " + string.Join(" | ", BaseRules.Evaluate(code, b, new ParamSet(p0)).Where(k => k.Level >= Severity.Warning).Select(k => k.Text)) : "")} ({clock.ElapsedMilliseconds} ms) {string.Join(" | ", fail.Select(k => k.Level + " " + k.Text))}"); }
             if (code == "V5") foreach (double g in new[] { 5.0, 10, 20 })   // no gap is the usual value; a typed one moves the bolts up
             {
                 var v = new ParamSet(p); v.Set("gap", g); var free = new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number && f.Key != "gap").Select(f => f.Key)); var r = auto.Solve(new ParamSet(p), v, free);
@@ -178,6 +191,12 @@ static class Program
                     var q = new ParamSet(p); q["face"] = side; q.Set("one", true); var vs = BaseSketches.Of(code, b, q); var got = new HashSet<string>(vs.SelectMany(v => v.sketch.DimKeys)); var gone = fields.Where(f => f.Sym != "" && f.Kind != FieldKind.Info && f.Applies(fields, q) && !got.Contains(f.Key)).Select(f => f.Key).ToList(); int touch = vs.Sum(v => v.sketch.LabelProblems(null, num).touching);
                     if (gone.Count + touch > 0) { bad++; Console.WriteLine($"sketch {code} {name} side {side}: not shown {string.Join(",", gone)}; touching {touch}"); }
                     sb.Append($"<div>{code} {name} {side}<br>"); foreach (var (v, sk) in vs) sb.Append($"<figure>{sk.ToSvg(500, null, num)}<figcaption>{v}</figcaption></figure>"); sb.Append("</div>");
+                }
+                if (fields.Any(f => f.Key == "edge")) foreach (var side in b.EdgePlan().Names)
+                {
+                    var q = BaseRules.Defaults(code, b, false, new ParamSet { ["edge"] = "1", ["face"] = side }); var vs = BaseSketches.Of(code, b, q); var got = new HashSet<string>(vs.SelectMany(v => v.sketch.DimKeys)); Func<string, string> nq = k => fields.FirstOrDefault(f => f.Key == k) is FieldDef f ? f.Shown(q.S(k)) : null;
+                    var gone = fields.Where(f => f.Sym != "" && f.Kind != FieldKind.Info && f.Applies(fields, q) && !got.Contains(f.Key) && !(f.Key == "ee" && q.D("ee") == 0)).Select(f => f.Key).ToList(); var pr = vs.Select(v => v.sketch.LabelProblems(null, nq)).ToList(); if (gone.Count + pr.Sum(v => v.touching + v.leftOut) > 0) { bad++; Console.WriteLine($"sketch {code} {name} edge {side}: not shown {string.Join(",", gone)}; touching {pr.Sum(v => v.touching)}, left out {pr.Sum(v => v.leftOut)}"); }
+                    sb.Append($"<figure>{vs[0].sketch.ToSvg(500, null, nq)}<figcaption>{code} {name} edge {side}</figcaption></figure>"); if (side == b.Sides[0]) sb.Append($"<figure>{vs[1].sketch.ToSvg(500, null, nq)}<figcaption>{code} {name} edge {side}, side</figcaption></figure>");
                 }
                 if (fields.Any(f => f.Key == "psh")) foreach (var sh in Builder.Shapes) { var q = new ParamSet(p); q["psh"] = sh; BaseRules.Evaluate(code, b, q); sb.Append($"<figure>{BaseSketches.Of(code, b, q)[0].sketch.ToSvg(500, null, k => fields.FirstOrDefault(f => f.Key == k) is FieldDef f ? f.Shown(q.S(k)) : null)}<figcaption>{code} {sh}</figcaption></figure>"); }
                 sb.Append($"<div>{code} {name}<br>"); foreach (var (v, sk) in views) sb.Append($"<figure>{sk.ToSvg(500, null, num)}<figcaption>{v}</figcaption></figure>"); sb.Append("</div>");

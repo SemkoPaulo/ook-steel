@@ -41,6 +41,7 @@ static class Program
                 if (S[s].H > S[m].H + (code == "G8" ? 60 : 1)) continue; double t = H(m); string n = m + "+" + s; foreach (var f in m[0] == 'U' ? new[] { false, true } : new[] { false }) yield return C(n + (f ? " back" : ""), Main(m, f), Beam(s, t));
                 yield return C(n + " both", Main(m), Beam(s, t), Beam(s, t, back: true, flip: s[0] == 'U')); if (code[0] == 'M') continue; yield return C(n + " low40", Main(m), Beam(s, t - 40)); yield return C(n + " up30", Main(m), Beam(s, t + 30));
                 if (s[0] != 'U') { string o = secs.Where(q => S[q].H < S[s].H).LastOrDefault(); if (o != null && o[0] != 'U') yield return C(n + " both/" + o, Main(m), Beam(s, t), Beam(o, t, back: true)); } else yield return C(n + " flip", Main(m), Beam(s, t, flip: true));
+                if (code == "G5") { foreach (var a in new[] { 2.0, 15, -30, 45 }) yield return C(n + " skew" + a, Main(m), Beam(s, t, a)); yield return C(n + " both skew", Main(m), Beam(s, t, 20), Beam(s, t, 20, back: true, flip: s[0] == 'U')); yield return C(n + " both vee", Main(m), Beam(s, t, 20), Beam(s, t, -20, back: true, flip: s[0] == 'U')); }
                 if (code != "G1" && code != "G4" && code != "G8") continue;
                 foreach (var a in new[] { 10.0, 28, -28 }) yield return C(n + " slope" + a, Main(m), Beam(s, t, 0, a)); foreach (var a in new[] { 15.0, -30, 45 }) yield return C(n + " skew" + a, Main(m), Beam(s, t, a)); yield return C(n + " skew20slope15", Main(m), Beam(s, t, 20, 15)); yield return C(n + " both skew", Main(m), Beam(s, t, 20), Beam(s, t, 20, back: true));
             }
@@ -191,7 +192,7 @@ static class Program
                     if (fail.Count > 0) { notes++; foreach (var c in fail) { var key = c.Level + " " + System.Text.RegularExpressions.Regex.Replace(c.Text, "[0-9.]+", "#"); fails.TryGetValue(key, out var v); fails[key] = (v.n + 1, v.first ?? k.Name + what + ": " + c.Text); } }
                     if (verbose) { Console.WriteLine($"{code} {k.Name}{what}: " + string.Join("; ", p.Select(q => q.Key + "=" + q.Value)) + (moved.Count > 0 ? "\n   moved " + string.Join(", ", moved) : "")); foreach (var c in checks) Console.WriteLine($"   {c.Level} {c.Text}"); }
                 }
-                Look("", p0); foreach (var t in new[] { "blt", "gus", "side" }) if (fields.Any(f => f.Key == t)) { var q = new ParamSet(p0); if (t == "side") q[t] = "Left"; else q.Set(t, !p0.B(t)); Look(" " + t, q); } if (d.Alt != null) { var q = new ParamSet(p0) { ["run"] = d.Run1 }; Look(" run", q); }
+                Look("", p0); foreach (var t in new[] { "blt", "gus", "side", "bl2" }) if (fields.Any(f => f.Key == t)) { var q = new ParamSet(p0); if (t == "side") q[t] = "Left"; else q.Set(t, !p0.B(t)); Look(" " + t, q); } if (d.Alt != null) { var q = new ParamSet(p0) { ["run"] = d.Run1 }; Look(" run", q); }
             }
             Console.WriteLine($"{code}: {runs - r0} layouts, {wrong - w0} with geometry faults, {notes - n0} with failed checks, {no} refused, slowest {most} ms"); foreach (var f in fails.OrderByDescending(f => f.Value.n).Take(verbose ? 99 : 8)) Console.WriteLine($"     {f.Value.n} × {f.Value.first}"); if (only != null) foreach (var r in reasons) Console.WriteLine($"     refused {r.Value} × {r.Key}");
         }
@@ -234,6 +235,12 @@ static class Program
                     JointData d; try { d = k.A == null ? JointSketches.Typical(code) : JointData.Of(code, k.A, k.B, k.C); } catch (OokException) { if (k.A == null) throw; continue; }
                     var p = JointRules.Defaults(code, d); var fields = JointRules.Fields(code, d); JointRules.Evaluate(code, d, p); Func<string, string> num = q => fields.FirstOrDefault(f => f.Key == q) is FieldDef f ? f.Shown(p.S(q)) : null; var views = JointSketches.Of(code, d); var seen = new HashSet<string>(views.SelectMany(v => v.sketch.DimKeys));
                     var none = fields.Where(f => f.Sym != "" && f.Kind != FieldKind.Info && f.Applies(fields, p) && !seen.Contains(f.Key)).Select(f => f.Key).ToList(); var (t, o) = (views.Sum(v => v.sketch.LabelProblems(null, num).touching), views.Sum(v => v.sketch.LabelProblems(null, num).leftOut));
+                    if (fields.Any(f => f.Key == "bl2"))   // the tick for a second line of bolts redraws the sketches
+                    {
+                        var q = new ParamSet(p); q.Set("bl2", true); q = new AutoSize(fields, v => JointRules.Evaluate(code, d, v)).Solve(new ParamSet(p), q, new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number).Select(f => f.Key))); Func<string, string> nq = z => fields.FirstOrDefault(f => f.Key == z) is FieldDef f ? f.Shown(q.S(z)) : null;
+                        var w2 = JointSketches.Of(code, d, q); int touch = w2.Sum(v => v.sketch.LabelProblems(null, nq).touching); bool shown = w2.Any(v => v.sketch.DimKeys.Contains("p2")); if (touch > 0 || !shown) { bad++; Console.WriteLine($"sketch {code} {k.Name} two lines: p2 {(shown ? "shown" : "NOT SHOWN")}, labels touching {touch}"); }
+                        if (no < 2) foreach (var (v, sk) in w2) sb.Append($"<figure>{sk.ToSvg(500, null, nq)}<figcaption>{code} {k.Name} two lines, {v}</figcaption></figure>");
+                    }
                     if (none.Count + t > 0) { bad++; if (no < 6) Console.WriteLine($"sketch {code} {k.Name}: not shown {string.Join(",", none)}; labels touching {t}, left out {o}"); } if (no++ > 3 && part == null) continue;
                     sb.Append($"<div>{code} {k.Name}<br>"); foreach (var (v, sk) in views) sb.Append($"<figure>{sk.ToSvg(500, null, num)}<figcaption>{v}</figcaption></figure>"); sb.Append("</div>");
                 }

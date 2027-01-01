@@ -24,7 +24,8 @@ namespace Ook.Steel.ColumnBase
         {
             // now: the choices in the window (one angle or two, its side, the number of anchors, the shape of the plate); the sizes stay the usual ones
             b = b ?? Typical(code); bool one = code == "V3" && now?.B("one") == true; string face = now?.S("face"); if (code == "V4" || code == "V6" || one) { if (string.IsNullOrEmpty(face)) face = b.Side0 ?? b.Sides[0]; face = b.Plan().Nearest(face); b = b.Facing(face); } else face = null;
-            var p = BaseRules.Defaults(code, b, one); if (face != null) p["face"] = face; if (now != null) foreach (var k in new[] { "n8", "nk", "psh" }) if (p.ContainsKey(k) && now.ContainsKey(k)) p[k] = now[k];
+            bool atEdge = Builder.CanEdge(code, b.C.S) && now?.B("edge") == true; if (atEdge) face = b.EdgePlan().Nearest(now.S("face"));
+            var p = BaseRules.Defaults(code, b, one, atEdge ? new ParamSet { ["edge"] = "1", ["face"] = face } : null); if (face != null) p["face"] = face; if (now != null) foreach (var k in new[] { "n8", "nk", "psh" }) if (p.ContainsKey(k) && now.ContainsKey(k)) p[k] = now[k];
             if (now != null) for (int i = 0; i < 3; i++) foreach (var f in BaseRules.Fields(code, b).Where(f => f.Follow != null)) if (f.Follow(p) is string v) p[f.Key] = v;
             var x = BaseRules.Of(code, b, p); var l = x.Make(); var fields = BaseRules.Fields(code, b);
             var syms = fields.Where(f => f.Sym != "" && f.Applies(fields, p)).GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.First().Sym);
@@ -74,6 +75,7 @@ namespace Ook.Steel.ColumnBase
                 if (bp != null)
                 {
                     H(left, right, low + 20, "bl", low); V(right + 42, top, low, "bw", right);
+                    if (X.AtEdge) EdgeDims(left, right, top, low, xs, ys);
                     if (xs.Count > 0 && Has("ex")) {
                         // a disc has the same distance all round: shown where the circle of the anchors is nearest to the side
                         bool ring = X.Circle && Code != "B7"; if (ring && X.CircleK > 0.999) H(left, Px(P.D("shx") - P.D("ax") / 2), top - 12, "ex", Py(P.D("shy")));
@@ -127,6 +129,21 @@ namespace Ook.Steel.ColumnBase
                 if (Code == "B6") { double ax = P.D("ax") / 2; H(Px(ax - P.D("rx")), Px(ax), low + 34, "rx", low); }
                 if (Code == "B7") { var an = L.Anchors.First(q => q.P.X > 0 && Math.Abs(q.P.Y) <= Hy); double y = L.Anchors.Where(q => q.P.X > Hx).Max(q => q.P.Y); V(right + 14, Py(y + P.D("rx")), Py(y), "rx", right); }
                 return S;
+            }
+            /// <summary>Base at the edge of the foundation: the edge as a line with the name of its side, and the sizes that count from there.</summary>
+            void EdgeDims(double left, double right, double top, double low, List<double> xs, List<double> ys)
+            {
+                double s = X.EdgeS, e = P.D("ee") * s;
+                if (X.EdgeX)
+                {
+                    double at = s > 0 ? right : left, line = at + 6 * s; S.Line(line, top - 8, line, low + 8, Concrete, 3); S.Caption(line, low + 31, P.S("face"), Concrete, true);
+                    if (s < 0) H(Px(xs[xs.Count - 1]), right, top - 12, "ex", top); H(Px(0), Px(e), top - 28, "ee", top); H(Px(Hx * s), at, top - (P.D("ee") > Hx - 1 ? 12 : 28), "ce", top);
+                }
+                else
+                {
+                    double at = s > 0 ? top : low, line = at - 6 * s; S.Line(left - 8, line, right + 8, line, Concrete, 3); S.Caption(right + 32, line - 3 * s, P.S("face"), Concrete, true);
+                    if (s > 0) V(right + 14, Py(ys[0]), low, "ey", right); V(right + 28, Py(0), Py(e), "ee", right); V(left - 14, Py(Hy * s), at, "ce", left);
+                }
             }
             static class Role { public const string Rib = PartRole.Rib; }
             void Flat(P3 a, P3 b) => S.Rect(Px(Math.Min(a.X, b.X)), Py(Math.Max(a.Y, b.Y)), k * Math.Abs(a.X - b.X), k * Math.Abs(a.Y - b.Y), Sketch.Plate, true);

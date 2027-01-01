@@ -98,6 +98,12 @@ namespace Ook.Steel.ColumnBase
                         var bp = rec.Parts.Select(d.GetElement).OfType<FamilyInstance>().First(f => f.get_Parameter(ShopParams.RoleGuid)?.AsString() == PartRole.End); bool disc = sh == "" || sh == "Round"; string size = bp.get_Parameter(ShopParams.SizeGuid)?.AsString() ?? "";
                         if (RoundPlateFamily.Is(bp) != disc || size.Contains("Ø") != disc) errs.Add($"{stage}: plate {bp.Symbol.FamilyName}, size '{size}'"); else if (disc) Say($"{name} {stage}: {bp.Symbol.FamilyName}, {size}, {bp.get_Parameter(ShopParams.MassGuid)?.AsValueString()}");
                     }
+                    // at the edge of the foundation, towards every side in turn
+                    if (BaseRules.Fields(code, c).Any(f => f.Key == "edge")) foreach (var side in c.EdgePlan().Names)
+                    {
+                        var rule = new ConnTemplate { Kind = type.Kind, Name = "", Values = new ParamSet(p) { ["face"] = side, ["edge"] = "1" }, Auto = new HashSet<string>(BaseRules.Fields(code, c).Where(f => f.Kind == FieldKind.Number).Select(f => f.Key)) };
+                        var q = AutoSize.Resolve(rule, type, d, c); q.Remove(Templates.Key); if (Check.Blocking(type.Evaluate(c, q), q) is Check no) { errs.Add("edge " + side + ": " + no.Text); continue; } rec = Flow.Run(d, type, m, q, rec, type.Title); errs.AddRange(Verify(d, rec, "edge " + side)); Place("edge " + side);
+                    }
                     // one angle on every side in turn (V3 with its tick), as chosen in the window
                     if (code == "V3" || code == "V4") foreach (var side in c.Plan().Names)
                     {

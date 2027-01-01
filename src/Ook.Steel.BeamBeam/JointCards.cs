@@ -20,7 +20,7 @@ namespace Ook.Steel.BeamBeam
         /// <summary>Names of all pictures: the code of the type, a dot and what differs.</summary>
         public static readonly string[] Names = new[] { "G1", "G1.two", "G1.low", "G1.equal", "G1.u", "G1.end", "G3", "G3.two", "G4", "G4.two", "G5", "G5.two", "G6", "G6.two", "G7", "G8", "G8.two", "M2", "M4",
             "L1", "L2", "L3", "N1", "Q1", "Q1.less", "Q1.uu", "Q1.uq", "Q1.side", "Q1.under", "Q1.on", "Q2", "Q2.i", "Q3", "Q4", "Q4.angle", "Q5", "Q5.post", "Q6", "Q6.on", "Q7", "Q7.u" }
-            .Concat(PurlinCards.Names).Concat(JointRules.Slanting.SelectMany(c => new[] { c, c + ".two" }).SelectMany(c => Ways.Select(w => c + w))).ToArray();
+            .Concat(PurlinCards.Names).Concat(JointRules.Slanting.SelectMany(c => new[] { c, c + ".two" }).SelectMany(c => Ways.Select(w => c + w))).Concat(new[] { "G5.skew", "G5.turn", "G5.two.skew", "G5.two.turn" }).ToArray();
         static string Way(Joint j) => (j.Skew > 1 ? ".turn" : j.Skew < -1 ? ".skew" : "") + (j.Slope > 1 ? ".up" : j.Slope < -1 ? ".down" : "");
         /// <summary>The main member slopes and the other one lies level on it or hangs under it: the whole joint is turned.</summary>
         static string Roof(Joint j) => Math.Abs(j.Up.Y) > 0.017 ? ".slope" : "";
@@ -33,8 +33,8 @@ namespace Ook.Steel.BeamBeam
                 case "G1":
                     if (d.Two || Way(j) != "") return code + (d.Two ? ".two" : "") + Way(j); if (s.S == Shape.U) return "G1.u"; if (Math.Min(-j.M.T0, j.M.T1) < s.B + 60) return "G1.end";
                     double top = new Side(0, j.S).Top(0); return m.H / 2 - top > m.Tf + 20 ? "G1.low" : s.H > 0.9 * m.H ? "G1.equal" : code;
-                case "G4": case "G8": return code + (d.Two ? ".two" : "") + Way(j);
-                case "G3": case "G5": case "G6": return d.Two ? code + ".two" : code;
+                case "G4": case "G5": case "G8": return code + (d.Two ? ".two" : "") + Way(j);
+                case "G3": case "G6": return d.Two ? code + ".two" : code;
                 case "Q1":
                     if (j.M.Post) return "Q1.side"; if (Math.Abs(j.Up.X) > 0.7) return j.Up.X > 0 ? "Q1.on" : "Q1.under"; if (m.S == Shape.U) return s.S == Shape.U ? "Q1.uu" : "Q1.uq"; return j.S.Half(new Iso.P3(0, 0, 1)) < 0.9 * j.Fy ? "Q1.less" : code;
                 case "Q2": return m.S == Shape.Q ? code : "Q2.i";
@@ -52,7 +52,7 @@ namespace Ook.Steel.BeamBeam
         {
             // G1.two.skew.up: type, both sides, turned in plan, rising
             var w = name.Split('.'); string of = w[0]; double yaw = w.Contains("turn") ? 28 : w.Contains("skew") ? -28 : 0, slope = w.Contains("up") ? 10 : w.Contains("down") ? -10 : 0; int both = w.Contains("two") ? 2 : 1;
-            if (of == "G1" && (w.Length == 1 || both > 1 || yaw != 0 || slope != 0)) return G1(null, both, yaw, slope); if (of == "G4") return G4(both, yaw, slope); if (of == "G8") return G8(both, yaw, slope);
+            if (of == "G1" && (w.Length == 1 || both > 1 || yaw != 0 || slope != 0)) return G1(null, both, yaw, slope); if (of == "G4") return G4(both, yaw, slope); if (of == "G8") return G8(both, yaw, slope); if (of == "G5" && yaw != 0) return G5Skew(both, yaw);
             switch (name)
             {
                 case "G1.low": return G1(new Cut { Top = 170, H = 340, X0 = W + 10, Xt = W + 10 }); case "G1.equal": return G1(new Cut { H = Hm, Xb = Clear, Db = Notch }, 1, 0, 0, 330, 4);
@@ -155,6 +155,23 @@ namespace Ook.Steel.BeamBeam
                 s.Plate(W, W + t, -80, 80, z - h, z + h, Iso.End).WeldZ(W + t, n * N, 8, n * 8, z - h, z + h);
             }
             s.At(); foreach (var z in Rows(new Cut().Mid + 10, 3, 75)) foreach (var y in new[] { -48.0, 48 }) s.Bolt('x', 0, y, z, W + t, sides > 1 ? -W - t : -W, 20);
+            return s.ToSketch();
+        }
+        /// <summary>G5 with the beam at an angle in plan: its end is cut along the main web and the plate lies flat on that web.</summary>
+        static Sketch G5Skew(int sides, double yaw)
+        {
+            var s = Main(); const double t = 10; double a = yaw * Math.PI / 180, cos = Math.Cos(a), tan = Math.Tan(a); var c = Iso.Beam; var b = new Cut { X1 = L + 90 }; double z = b.Mid + 10, h = 120, mid = 0;
+            // distance along the beam to the plane x = d of the main beam, on the line y beside its axis
+            double At(double d, double y) => d / cos + y * tan;
+            for (int i = sides - 1; i >= 0; i--)
+            {
+                int n = i == 0 ? -1 : 1; double zi = b.Top - Tf, zo = b.Bot + Tf, zn = b.Top - Notch, f = Bs / 2; Side(s, i, yaw);
+                double[] Flange(double d) => new[] { At(d, -f), -f, b.X1, -f, b.X1, f, At(d, f), f };
+                double xn = At(Clear, 0), x0 = At(W + t, 0); s.PlateXZ(-N, N, c, new[] { new[] { x0, zo, xn, zo, xn, zn, x0, zn }, new[] { xn, zo, b.X1, zo, b.X1, zi, xn, zi, xn, zn } });
+                s.PlateXY(b.Bot, zo, c, Flange(W + t)).PlateXY(zi, b.Top, c, Flange(Clear));
+                Side(s, i); mid = sides > 1 ? 0 : (W + t) * tan; s.Plate(W, W + t, mid - 85, mid + 85, z - h, z + h, Iso.End).WeldZ(W + t, (W + t) * tan + n * N / cos, 8, n * 8, z - h, z + h);
+            }
+            s.At(); foreach (var q in Rows(z, 3, 75)) foreach (var y in new[] { -52.0, 52 }) s.Bolt('x', 0, mid + y, q, W + t, sides > 1 ? -W - t : -W, 20);
             return s.ToSketch();
         }
         static Sketch G6(int sides = 1)

@@ -52,11 +52,18 @@ namespace Ook.Steel.ColumnBase
         public int Kf => P.I("kf"); public int Kr => P.I("kfr", P.I("kf"));
         bool Site => P.S("weldAt") == "Site";
         /// <summary>Number of anchors of B4 and B5: rows on both sides of an I, four or eight at a square tube, four, six or eight on a circle round a round one.</summary>
-        public int Count => C.Open ? 2 * Math.Max(2, P.I("nr", 2)) : Number(P);
+        public int Count => AtEdge ? 4 : C.Open ? 2 * Math.Max(2, P.I("nr", 2)) : Number(P);
         /// <summary>Choices for a round tube (Pavel 2027-01-01): six are the usual ones over 250 mm, they stand 8d apart on nearly the same plate as eight at 6d.</summary>
         public static readonly string[] Numbers = { "4 anchors", "6 anchors", "8 anchors" };
         public static int Number(ParamSet p) => Numbers.Contains(p.S("nk")) ? p.S("nk")[0] - '0' : p.B("n8") ? 8 : 4;
-        double Sx => D("shx"); double Sy => D("shy");
+        // ---- at the edge of the foundation (B3, B4 with its tick, Pavel 2027-01-01): no anchors between the column and that edge ----
+        public static bool CanEdge(string code, Shape s) => code == "B3" || code == "B4" && s != Shape.O;
+        public bool AtEdge => CanEdge(Code, C.S) && P.B("edge");
+        /// <summary>The edge lies towards ±x of the base (else ±y), and on which side.</summary>
+        public bool EdgeX => Math.Abs(Math.Cos(Yaw * Math.PI / 180)) > 0.7; public double EdgeS => Yaw > 135 ? -1 : 1;
+        /// <summary>The plate ends "ce" beyond the column at the edge; the first anchors stand "ee" from the axis towards it, the others further in.</summary>
+        double Front => (EdgeX ? Hx : Hy) + D("ce");
+        double Sx => AtEdge ? EdgeX ? EdgeS * (Front - PlateL / 2) : 0 : D("shx"); double Sy => AtEdge ? EdgeX ? 0 : EdgeS * (Front - PlateW / 2) : D("shy");
         double Hx => C.H / 2; double Hy => C.S == Shape.O ? C.H / 2 : C.B / 2;
 
         public static (char x, char y) Modes(string code, Shape s)
@@ -70,7 +77,7 @@ namespace Ook.Steel.ColumnBase
             }
         }
         /// <summary>Round tube with anchors on a circle: ax is the diameter of the circle.</summary>
-        public bool Circle => C.S == Shape.O && (Code == "B4" || Code == "B5" || Code == "B7");
+        public bool Circle => !AtEdge && C.S == Shape.O && (Code == "B4" || Code == "B5" || Code == "B7");
         public static readonly string[] Shapes = { "Round", "Octagonal", "Square" };
         /// <summary>A round tube with anchors on a circle has a choice of plate (Pavel 2027-01-01): round with 6 or 8 anchors, square with 4 as the usual ones.</summary>
         public bool HasShape => C.S == Shape.O && (Code == "B4" || Code == "B5");
@@ -80,8 +87,8 @@ namespace Ook.Steel.ColumnBase
         /// octagon with 4 or 6 anchors a side, and so has a square before two of 6.</summary>
         public double CircleK => PlateShape == Shapes[0] || PlateShape == Shapes[1] && Count == 4 || Count == 6 ? 1 : Math.Cos(Math.PI / Count);
         /// <summary>Anchors on a circle: in steps of 0.05 mm, so that the length does not change when its parts are read from the window with two decimals.</summary>
-        public double PlateL => Circle ? Math.Round(((Code == "B7" ? D("ax") : D("ax") * CircleK) + 2 * D("ex")) * 20) / 20 : Modes(Code, C.S).x == 'A' ? D("ax") + 2 * D("ex") : C.H + 2 * D("ox");
-        public double PlateW => Circle ? PlateL : Modes(Code, C.S).y == 'A' ? (Code == "B5" && C.S == Shape.Q && P.B("n8") || Code == "B7" && C.S == Shape.Q ? D("ax") - C.H + C.B : Code == "B7" && P.I("nc") < 2 ? 0 : D("ay")) + 2 * D("ey") : (C.S == Shape.O ? C.H : C.B) + 2 * D("oy");
+        public double PlateL => AtEdge && EdgeX ? Front - D("ee") + D("ax") + D("ex") : Circle ? Math.Round(((Code == "B7" ? D("ax") : D("ax") * CircleK) + 2 * D("ex")) * 20) / 20 : Modes(Code, C.S).x == 'A' ? D("ax") + 2 * D("ex") : C.H + 2 * D("ox");
+        public double PlateW => AtEdge && !EdgeX ? Front - D("ee") + D("ay") + D("ey") : Circle ? PlateL : Modes(Code, C.S).y == 'A' ? (Code == "B5" && C.S == Shape.Q && P.B("n8") || Code == "B7" && C.S == Shape.Q ? D("ax") - C.H + C.B : Code == "B7" && P.I("nc") < 2 ? 0 : D("ay")) + 2 * D("ey") : (C.S == Shape.O ? C.H : C.B) + 2 * D("oy");
 
         // ---------------- building blocks ----------------
         PPlate Add(string id, P3 o, P3 u, P3 v, double l, double w, double t, string role, string host = "base") { var p = new PPlate { Id = id, O = o, U = u, V = v, L = l, W = w, T = t, Role = role, Host = host }; L.Plates.Add(p); return p; }
@@ -167,7 +174,7 @@ namespace Ook.Steel.ColumnBase
                 case "V1": V1(); break; case "V2": Cleats(false); break; case "V3": Cleats(true); break; case "V4": V4(); break; case "V5": V5(); break; case "V6": V6(); break;
                 default: throw new OokException("Unknown base type " + Code);
             }
-            if (P.B("key") && L.Base != null) Key();
+            if (HasKey && L.Base != null) Key();
             if (P.B("cage")) Cage();
             return L;
         }
@@ -183,12 +190,17 @@ namespace Ook.Steel.ColumnBase
         }
         void B2() { double z = Start(); foreach (var i in Sg) foreach (var j in Sg) Anchor(i * D("ax") / 2, (C.Web0 + C.Web1) / 2 + j * D("ay") / 2, z, D("tp"), "base"); }
         void Corner4(double z) { foreach (var i in Sg) foreach (var j in Sg) OnBase(z, (i * D("ax") / 2, j * D("ay") / 2)); }
-        void Corners() => Corner4(Start());
+        void Corners() { double z = Start(); if (AtEdge) OnEdge(z); else Corner4(z); }
+        void OnEdge(double z)
+        {
+            P3 e = (EdgeX ? X : Y) * EdgeS, f = EdgeX ? Y : X; double a = D(EdgeX ? "ax" : "ay"), b = D(EdgeX ? "ay" : "ax");   // hooks turn away from the edge
+            foreach (var r in new[] { D("ee"), D("ee") - a }) foreach (var i in Sg) { var q = e * r + f * (i * b / 2); Anchor(q.X, q.Y, z, D("tp"), "base", e * -1); }
+        }
         void OnCircle(double z, double from) { for (int i = 0; i < Count; i++) { double a = from + 2 * Math.PI * i / Count; OnBase(z, (D("ax") / 2 * Math.Cos(a), D("ax") / 2 * Math.Sin(a))); if (Count > 4) L.Anchors[L.Anchors.Count - 1].Hook = new P3(-Math.Cos(a), -Math.Sin(a), 0); } }
         double[] RowsY() { int m = Math.Max(2, Count / 2); return Enumerable.Range(0, m).Select(i => D("ay") * (i / (m - 1.0) - 0.5)).ToArray(); }
         void B4()
         {
-            double z = Start();
+            double z = Start(); if (AtEdge) { OnEdge(z); return; }
             if (Circle) { OnCircle(z, Math.PI / Count); return; }
             if (C.S == Shape.Q)
             {
@@ -383,6 +395,8 @@ namespace Ook.Steel.ColumnBase
 
         // ---------------- options ----------------
         /// <summary>Shear key: a short H of three plates under the base plate.</summary>
+        /// <summary>No shear key at the edge of the foundation: it would push the edge off.</summary>
+        public bool HasKey => P.B("key") && Code[0] == 'B' && !AtEdge;
         void Key()
         {
             double g = Grout, s = D("keyw"), h = D("keyh"), t = D("keyt"), lo = g - h; var dn = Z * -1;

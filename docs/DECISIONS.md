@@ -870,4 +870,12 @@ NOT run: v128 in Revit 2022 with a model (only BreakLineFix), 2023–2026; panel
 - New errors instead of silent clashes: ribs, traverses and uprights inside the base plate (moved plate), square washers measured with their corner also at I, U and square sections, G3 beam end at the weld of the stiffener, seat narrower than its rib (G7, M2), Q2 tongue thicker than the cap allows, Q6 plate narrower than the member. Ribs of B5 and traverses of B6 run to the edge of a plate that was moved.
 - L2 has no ribs in the upper beams: they stood in the cover plates.
 - SCI P358: gap 20 for beams deeper than 610; end plate 12 mm and gauge 140 from a depth of 533.
-- B types for posts also offer wedge anchors and M12; the usual kind is still cast in.
+- B types for posts also offer wedge anchors and M12 (the usual kind: see the next section).
+
+## Second line of bolts, skew end plate, base at the edge of a foundation, anchors of posts (Pavel 1 Jan 2027, 21:45: "1 34", anchors a choice)
+
+- Fin plates (G1, G4, G8, P1, P1w, H1, H2): tick "Second line of bolts" (`bl2`, off) with the distance of the lines `p2` (3·d0, in 5 mm). The eccentricity z stays the one of the first line (SCI P358).
+- G5 takes level beams turned in plan up to 45°: the end is cut along the main web, the plate lies flat on it, on the acute side the weld sits on the beam web. The bolts keep clear of the web that leans over them, so the gauge grows with the angle. Sloped beams stay with G1, G4, G8.
+- B3 and B4 (not for round tubes): tick "At the edge of the foundation" (`edge`) with the side on the plan of the column (`face`; usual: where the found foundation ends nearest). Four anchors, none between the column and the edge: two level with the column (between the flanges of an open section if its flange looks at the edge, else beside it), two behind it. `ce` = plate beyond the column at the edge, `ee` = first anchors from the axis towards the edge. In B4 `ee` grows only as far as the anchor's distance to the edge of the concrete allows; without a foundation in the model that edge is taken at the end of the plate. No shear key there: it would push the edge off. B1 needs no tick: its plate ends 20 mm beyond the column on two sides already.
+- Anchors of posts up to 150 mm: bonded is the usual kind in B1, B3, B4, B5, wedge in V1–V6; all four kinds are a choice for every post. Columns: cast in with plate. Drilled anchors use the family without lower plate ("OOK_Anchor M… drilled").
+- Checks: `BaseCheck hand edge`, `BaseCheck B3` (every side, cast and bonded), sketches of both in `out.html`; in Revit `BaseTest codes=B3,B4`, `BeamBeamTest`, `Gallery types=P1,P1w,H1,H2 two fresh`.

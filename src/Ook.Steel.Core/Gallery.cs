@@ -4,6 +4,7 @@ using System.Linq;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Structure;
 using Autodesk.Revit.UI;
+using Ook.Steel.Core.Storage;
 using Ook.Steel.Core.Geometry;
 using Ook.Steel.Core.UI;
 
@@ -19,7 +20,7 @@ namespace Ook.Steel.Core
         const int PerLine = 14, Lines = 6;   // six lines of nodes in a strip
         static readonly string[] Ways = { "level", "angle in plan", "rising", "falling" }; static readonly string[] Signs = { "", "<", "/", "\\" };
 
-        static double _lean; static readonly HashSet<string> _why = new HashSet<string>(); static bool _line, _deep, _cope, _near, _ribs, _notch, _before;
+        static double _lean; static readonly HashSet<string> _why = new HashSet<string>(); static bool _line, _deep, _cope, _near, _ribs, _notch, _before, _two;
 
         /// <summary>Tilts a column along d by _lean degrees about its foot.</summary>
         static void Lean(Document doc, Element col, XYZ d, bool flange = true)
@@ -55,7 +56,8 @@ namespace Ook.Steel.Core
             string Word(string key) { var w = words.FirstOrDefault(x => x.StartsWith(key + "=", StringComparison.Ordinal)); if (w != null) words.Remove(w); return w?.Substring(key.Length + 1); }
             if (Word("ways") is string ws) ways = ws.Split(',').Select(x => int.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             _deep = words.Remove("deep");   // "deep": the beams at the column web are about 500 deep, the main ones 300
-            _near = words.Remove("near"); _cope = words.Remove("cope"); _notch = words.Remove("colcope"); _before = words.Remove("before"); _ribs = words.Remove("ribs"); _line = words.Remove("line"); bool fresh = words.Remove("fresh");   // "ribs": two beams at the two flanges, the top of one close under the bottom of the other, each with its own connection
+            _near = words.Remove("near"); _cope = words.Remove("cope"); _notch = words.Remove("colcope"); _before = words.Remove("before"); _ribs = words.Remove("ribs"); _two = words.Remove("two");   // "two": fin plates with their second line of bolts
+            _line = words.Remove("line"); bool fresh = words.Remove("fresh");   // "ribs": two beams at the two flanges, the top of one close under the bottom of the other, each with its own connection
             // "line": two sloped beams go through in one line instead of a ridge or valley
             if (Word("types") is string ts) codes = new HashSet<string>(ts.Split(','));
             if (Word("lean") is string ln) _lean = double.Parse(ln, System.Globalization.CultureInfo.InvariantCulture);
@@ -368,7 +370,9 @@ namespace Ook.Steel.Core
                 {
                     foreach (var beam in _ribs && !(s.Type is IAllMembers) ? m.Skip(1) : m.Skip(1).Take(1))
                     {
-                    var pair = new List<Element> { m[0], beam }; var ctx = s.Type.Analyze(doc, pair); var p = AutoSize.Defaults(s.Type, doc, ctx); foreach (var k in s.Type.Evaluate(ctx, p).Where(k => k.Level >= Severity.Warning)) Log.Write($"GALLERY check {s.Code} {s.Place} {Ways[s.Way]}: {k.Text}");
+                    var pair = new List<Element> { m[0], beam }; var ctx = s.Type.Analyze(doc, pair); var p = AutoSize.Defaults(s.Type, doc, ctx);
+                    if (_two && s.Type.Fields(doc, ctx).Any(f => f.Key == "bl2")) { p = AutoSize.Resolve(new ConnTemplate { Kind = s.Type.Kind, Name = "", Values = new ParamSet(p) { ["bl2"] = "1" }, Auto = new HashSet<string>(s.Type.Fields(doc, ctx).Where(f => f.Kind == FieldKind.Number).Select(f => f.Key)) }, s.Type, doc, ctx); p.Remove(Templates.Key); Log.Write($"GALLERY two lines {s.Code} {s.Place} {Ways[s.Way]}"); }
+                    foreach (var k in s.Type.Evaluate(ctx, p).Where(k => k.Level >= Severity.Warning)) Log.Write($"GALLERY check {s.Code} {s.Place} {Ways[s.Way]}: {k.Text}");
                     Flow.Run(doc, s.Type, pair, p, null, s.Type.Title);
                     foreach (var w in Flow.Warnings.Distinct()) Log.Write($"GALLERY note {s.Code} {s.Place} {Ways[s.Way]}: {w}");
                     }

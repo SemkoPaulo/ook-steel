@@ -13,7 +13,7 @@ namespace Ook.Steel.BeamColumn
     /// <summary>A pinned side joint with the tick "Cap plate on the column top" (Pavel 2026-12-22: no subtype of its own). Off: the joint
     /// is built as without it. On: a horizontal plate welded on the column top, clear of the beam; the column is shortened by the plate
     /// thickness, or lengthened when the plate would run into the beam.</summary>
-    public class Capped : IConnectionType, IDimViews, IMemberViews
+    public class Capped : IConnectionType, IDimViews, IMemberViews, ISwitchViews
     {
         internal readonly IConnectionType Inner;
         public Capped(IConnectionType inner) { Inner = inner; }
@@ -27,6 +27,7 @@ namespace Ook.Steel.BeamColumn
         IList<(string, Sketch)> With(IList<(string, Sketch)> v, double rise = 0, int? far = null) => CapSketches.Topped(Kind, v ?? new List<(string, Sketch)>()).Concat(new[] { CapSketches.DimsTop(rise, false, far) }).ToList();
         public IList<(string name, Sketch sketch)> DimViews => With((Inner as IDimViews)?.DimViews);
         public IList<(string name, Sketch sketch)> DimViewsFor(object ctx) => With(Inner is IMemberViews v ? v.DimViewsFor(ctx) : (Inner as IDimViews)?.DimViews, Rise(ctx), Far(ctx));
+        public IList<(string name, Sketch sketch)> DimViewsFor(object ctx, ParamSet p) => Inner is ISwitchViews v ? With(v.DimViewsFor(ctx, p), Rise(ctx), Far(ctx)) : DimViewsFor(ctx);
         /// <summary>The other half of the plate at a ridge or in a valley; null: one plane.</summary>
         internal static int? Far(object ctx) => ctx is BeamColumnCtx c && c.ToFlange && !c.Box && !c.Round && c.Col != null ? FlushCap.Far(c) : null;
         /// <summary>Slope of the beam away from the column, degrees, + = up.</summary>

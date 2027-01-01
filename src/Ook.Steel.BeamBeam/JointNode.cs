@@ -12,7 +12,7 @@ using Sketch = Ook.Steel.Core.UI.Sketch;
 namespace Ook.Steel.BeamBeam
 {
     /// <summary>All joints of beam to beam: one builder that puts the parts list of JointLayout into the model.</summary>
-    public class JointNode : IConnectionType, IDimViews, IMemberViews, IAllMembers
+    public class JointNode : IConnectionType, IDimViews, IMemberViews, ISwitchViews, IAllMembers
     {
         public const string Prefix = "BeamBeam.";
         public readonly string Code;
@@ -26,6 +26,7 @@ namespace Ook.Steel.BeamBeam
         public bool ChannelBeams => false;
         public IList<(string name, Sketch sketch)> DimViews => JointSketches.Of(Code, null);
         public IList<(string name, Sketch sketch)> DimViewsFor(object ctx) => JointSketches.Of(Code, ctx as JointData);
+        public IList<(string name, Sketch sketch)> DimViewsFor(object ctx, ParamSet p) => JointSketches.Of(Code, ctx as JointData, p);
         /// <summary>For the parts of the plugin that ask what a type joins; the members of this category are picked in any order (Flow.CreateJoint).</summary>
         public IList<(string prompt, BuiltInCategory cat)> MemberPrompts => new List<(string, BuiltInCategory)> { ("Click the first member", JointRules.WithPost.Contains(Code) ? BuiltInCategory.OST_StructuralColumns : BuiltInCategory.OST_StructuralFraming), ("Click the second member", BuiltInCategory.OST_StructuralFraming) };
         public IEnumerable<Element> AllMembers(object ctx) => ((JointCtx)ctx).E;

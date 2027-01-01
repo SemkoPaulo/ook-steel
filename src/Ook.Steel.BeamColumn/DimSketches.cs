@@ -12,27 +12,28 @@ namespace Ook.Steel.BeamColumn
     {
         /// <summary>P1 / P1w, H1 (tube = 1), H2 (tube = 2, plate through the tube): front view on the plate, top view;
         /// round: P1 on a round tube (drawn as a tube wall, round tube colour).</summary>
-        public static IList<(string name, Sketch sketch)> FinPlate(bool Web, int tube = 0, bool round = false, bool channel = false, bool buttWeb = false)
+        public static IList<(string name, Sketch sketch)> FinPlate(bool Web, int tube = 0, bool round = false, bool channel = false, bool buttWeb = false, bool two = false)
         {
+            double pe = two ? 205 : 150, pw = pe - 45, lx = two ? 228 : 178, r = two ? 175 : 125;   // two lines of bolts: end and width of the plate, dimension line, last line of bolts
             var col = round ? MemberKind.ColumnRoundTube : tube > 0 ? MemberKind.ColumnSquareTube : MemberKind.ColumnI; var bm = channel ? MemberKind.BeamChannel : MemberKind.BeamI;
             bool tw = tube > 0 || round; double bx = buttWeb ? 50 : 70;   // beam end; R3: narrow root gap filled by the butt seams
             // front: column flange face on the left (web variant: column web, flanges cut; tube: inner face of the wall dashed), beam to the right
             var f = Column(45, tw ? Col.Tube : Web ? Col.Web : Col.Flange, col, tw ? 7 : 12)
                 .Mem(bx, 40, 330 - bx, 140, bm).MemLine(bx, 47, 330, 47, bm, channel).MemLine(bx, 173, 330, 173, bm, channel);
             if (buttWeb) f.Solid(45, 40, 5, 7, Sketch.Ink).Solid(45, 173, 5, 7, Sketch.Ink).Solid(45, 55, 5, 110, Sketch.Ink);
-            f.Rect(tube == 2 ? 0 : 45, 62, tube == 2 ? 150 : 105, 96, Sketch.Plate, true).Solid(45, 62, 2.5, 96, Sketch.Ink).PlateNo("main", 92, 94);
-            f.Repeat("rows", 80, 140, 3, true, (s, y) => s.Dot(125, y, 5, Sketch.Bolt).Dot(125, y, 2, Sketch.Background), (s, p, q) => s.DimV(178, p, q, "p1", "p1", 132),
-                68, 152, (s, p, q) => s.DimV(178, 62, p, "e1", "e1", 155).DimV(178, q, 158, "e1", "e1", 155));
-            f.DimV(178, 40, 62, "top", "c", 155)
-             .DimH(bx, 125, 202, "eb", "eb", 145).DimH(125, 150, 202, "e2", "e2", 160);
+            f.Rect(tube == 2 ? 0 : 45, 62, tube == 2 ? pe : pw, 96, Sketch.Plate, true).Solid(45, 62, 2.5, 96, Sketch.Ink).PlateNo("main", 92, 94);
+            f.Repeat("rows", 80, 140, 3, true, (s, y) => { s.Dot(125, y, 5, Sketch.Bolt).Dot(125, y, 2, Sketch.Background); if (two) s.Dot(r, y, 5, Sketch.Bolt).Dot(r, y, 2, Sketch.Background); }, (s, p, q) => s.DimV(lx, p, q, "p1", "p1", r + 7),
+                68, 152, (s, p, q) => s.DimV(lx, 62, p, "e1", "e1", pe + 5).DimV(lx, q, 158, "e1", "e1", pe + 5));
+            f.DimV(lx, 40, 62, "top", "c", pe + 5)
+             .DimH(bx, 125, 202, "eb", "eb", 145).DimH(r, pe, 202, "e2", "e2", 160); if (two) f.DimH(125, r, 202, "p2", "p2", 145);
             if (buttWeb) f.DimHSide(45, bx, 28, "gap", "g", 40); else f.DimH(45, bx, 28, "gap", "g", 40);
             // top: plate beside the beam web, welds both sides at the column
             var t = Sketch.Plain();
             Plan(t, tw ? Col.Tube : Web ? Col.Web : Col.Flange, col);
             t.Mem(bx, channel ? 38 : 50, 330 - bx, channel ? 74 : 116, bm).Mem(bx, 104, 330 - bx, 8, bm)
-                .Rect(tube == 2 ? 0 : 45, 112, tube == 2 ? 150 : 105, 12, Sketch.Plate, true).Weld(45, 124, 6, 6)
-                .BoltV(125, 104, 124, 3)
-                .DimV(178, 112, 124, "tp", "tp", 152).Tag(50, 128, 78, 150, "kf", "kf");
+                .Rect(tube == 2 ? 0 : 45, 112, tube == 2 ? pe : pw, 12, Sketch.Plate, true).Weld(45, 124, 6, 6)
+                .BoltV(125, 104, 124, 3).BoltV(r, 104, 124, 3)
+                .DimV(lx, 112, 124, "tp", "tp", pe + 2).Tag(50, 128, 78, 150, "kf", "kf");
             if (buttWeb) t.DimHSide(45, bx, 36, "gap", "g", 50); else t.DimH(45, bx, 36, "gap", "g", 105);
             if (buttWeb) t.Solid(45, 104, 5, 8, Sketch.Ink); else t.Weld(45, 112, 6, -6);   // R3: the web is butt welded to the column
             if (tube == 2) t.Weld(12, 112, -6, -6).Weld(12, 124, -6, 6).DimH(0, 12, 190, "pr", "a", 124);

@@ -800,7 +800,7 @@ namespace Ook.Steel.BeamColumn
     }
 
     /// <summary>Fin plate beam-to-column, to the column flange or web.</summary>
-    public abstract class FinPlate : IConnectionType, IDimViews, IMemberViews
+    public abstract class FinPlate : IConnectionType, IDimViews, IMemberViews, ISwitchViews
     {
         protected readonly bool Web;
         protected FinPlate(bool web) { Web = web; }
@@ -821,6 +821,8 @@ namespace Ook.Steel.BeamColumn
         public Sketch PreviewFor(object ctx) => ChannelBeams && ctx is BeamColumnCtx c && c.Channel ? ChannelSketches.Fin(ChannelSketches.ColOf(Web, c.Box, c.Round)) : Preview;
         public IList<(string name, Sketch sketch)> DimViewsFor(object ctx) =>
             ctx is BeamColumnCtx c && c.Channel ? DimSketches.FinPlate(Web, Tube, c.Round, true) : DimViews;
+        public IList<(string name, Sketch sketch)> DimViewsFor(object ctx, ParamSet p) =>
+            p != null && p.B("bl2") ? DimSketches.FinPlate(Web, Tube, ctx is BeamColumnCtx c && c.Channel && c.Round, ctx is BeamColumnCtx b && b.Channel, false, true) : DimViewsFor(ctx);
 
         public object Analyze(Document doc, IList<Element> members)
         {
@@ -849,7 +851,7 @@ namespace Ook.Steel.BeamColumn
             while (n == 2 && 2 * e1 + pitch > (c.Channel ? BeamColumnAnalysis.WebPlateRoom(c, d, e1) : clear) + 1e-6)
                 if (pitch - 5 >= BeamColumnAnalysis.TightPitch(d)) pitch -= 5; else if (e1 - 5 >= BeamColumnAnalysis.TightEdge(d)) e1 -= 5; else break;
             double H = 2 * e1 + (n - 1) * pitch;
-            p["bolt"] = "M" + d; p.Set("rows", n); p.Set("p1", pitch); p.Set("e1", e1); p.Set("eb", Detailing.DefaultEdge(d, c.tw));
+            p["bolt"] = "M" + d; p.Set("rows", n); p.Set("p1", pitch); p.Set("e1", e1); p.Set("eb", Detailing.DefaultEdge(d, c.tw)); p.Set("bl2", false); p.Set("p2", U.Ceil5(3 * d0));
             p.Set("e2", Math.Max(e, Math.Min(100 - 10 - e, Math.Floor(Detailing.MaxEdge(d, tp) / 5) * 5)));   // plate at least 100 wide (gap 10 + eb + e2) while the edge distance stays within its upper limit
             p.Set("gap", Web ? U.Ceil5(c.ColOutstand / Math.Cos(c.SkewDeg * Math.PI / 180) + 10) : 10); if (c.Near != null) { p.Set("fc", CutPays(c, p, tp)); p.Set("gap", Math.Max(p.D("gap"), p.B("fc") ? c.Near.MinGapCut : Math.Max(c.Near.MinGap, c.Near.GoodGap))); } p["tp"] = U.F(tp); p.Set("top", Math.Round((c.hb - H) / 2 * 2) / 2);
             p["side"] = Side(c, null); p.Set("welds", true); p.Set("kf", PlateLeg(tp, c.ColWallT)); p["weldType"] = "Shop";
@@ -943,6 +945,8 @@ namespace Ook.Steel.BeamColumn
                 new FieldDef("Members", "info_members", "Column / beam", FieldKind.Info),
                 new FieldDef("Bolts", "bolt", "Bolt size", FieldKind.Choice) { Options = sizes, Sym = "d" },
                 new FieldDef("Bolts", "rows", "Number of bolt rows", FieldKind.Number, "") { Sym = "n" },
+                new FieldDef("Bolts", "bl2", "Second line of bolts", FieldKind.Bool) { Redraw = true },
+                new FieldDef("Bolts", "p2", "Distance of the bolt lines") { Sym = "p2", Needs = new[] { "bl2" }, Follow = p => U.F(U.Ceil5(3 * Detailing.D0(BoltD(p)))) },
                 new FieldDef("Bolts", "p1", "Pitch") { Sym = "p1" },
                 new FieldDef("Bolts", "e1", "Bolt to plate edge (vertical)") { Sym = "e1" },
                 new FieldDef("Bolts", "eb", "Bolt to beam end") { Sym = "eb" },
@@ -1032,6 +1036,7 @@ namespace Ook.Steel.BeamColumn
             double Y(XYZ q) => U.Mm((q - g.Pw).DotProduct(Vv));
             for (int i = 0; i < n; i++)
                 g.Bolts.Add(g.Pend - c.O * U.Ft(eb) + c.V * U.Ft(c.yTop - top - e1 - i * p1) + g.Nv * U.Ft(g.Zin));
+            if (p.B("bl2")) for (int i = 0; i < n; i++) g.Bolts.Add(g.Bolts[i] - c.O * U.Ft(p.D("p2")));   // second line, further along the beam
             double xA = g.X0 - (Tube == 2 ? c.ColDepthN + p.D("pr") : g.Cut ? g.Bevel : 0), yA = g.Bolts.Min(Y) - e1, yB = g.Bolts.Max(Y) + e1;
             // whole millimetres (the far edge / the top edge take the rounding; e2, e1 grow by under 1 mm)
             yB = yA + Math.Ceiling(yB - yA - 0.01);
@@ -1039,7 +1044,7 @@ namespace Ook.Steel.BeamColumn
             double uA = Math.Min(AtX(xA, yA), AtX(xA, yB)) + (g.Cut ? 0 : Sloped.Sliver * Math.Abs(tan));
             g.W = Math.Ceiling(g.Bolts.Max(Uu) + e2 - uA - 0.01); g.H = yB - yA; g.He = g.H / cs; g.Tan = tan;
             g.Low = (x, z) => g.Pw + Al * U.Ft(AtX(x, yA)) + Vv * U.Ft(yA) + g.Nv * U.Ft(z);
-            g.NearX = g.Bolts.Min(X) - g.X0; g.FarX = g.Bolts.Max(X) - g.X0;
+            g.NearX = g.Bolts.Min(X) - g.X0; g.FarX = g.Bolts.Take(n).Max(X) - g.X0;   // the first line of bolts: zp of SCI P358
             g.F = new LocalFrame { O = g.Pw + Al * U.Ft(uA) + Vv * U.Ft(yA), U = Al, V = Vv, N = g.Nv };
             g.InCol = g.F.P(0, tan > 0 ? g.H : 0, tp / 2);
             const int k = 24;
@@ -1180,6 +1185,7 @@ namespace Ook.Steel.BeamColumn
             Detailing.EdgeMin(L, "e2", e2, d); Detailing.EdgeMax(L, "e2", e2, d, tp);
             Detailing.EdgeMin(L, "Bolt to beam end", eb, d); Detailing.EdgeMax(L, "Bolt to beam end", eb, d, c.tw);
             if (n >= 2) Detailing.Pitch(L, "p1", p1, d, false, tmin);
+            if (p.B("bl2")) Detailing.Pitch(L, "Distance of the bolt lines p2", p.D("p2"), d, true, tmin, false);
             Detailing.PinnedPlate(L, tp, d);
 
             // plate and bolts between the beam flanges (only where the plate lies over the beam)
