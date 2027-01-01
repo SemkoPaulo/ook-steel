@@ -612,9 +612,11 @@ namespace Ook.Steel.Core.UI
             const double w = 260; var box = new Border { Width = w, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(4, 2, 0, 2), Background = Brushes.White, BorderBrush = Brushes.Gainsboro, BorderThickness = new Thickness(1),
                 ToolTip = Lang.T("The member in plan as it stands in the model, sides as on the ViewCube. Click a side to choose it.") + (f.Side.On.All(x => x) || f.Side.Why == "" ? "" : "\n" + Lang.T(f.Side.Why)) };
             void Draw() => box.Child = f.Side.Picture(list.SelectedIndex >= 0 && list.SelectedIndex < f.Options.Count ? f.Options[list.SelectedIndex] : "").ToElement(w - 2);
+            void Hit(int i) { if (i >= 0 && list.IsEnabled) list.SelectedIndex = f.Options.IndexOf(f.Side.Name(i)); }
+            box.Tag = (Action<double, double>)((x, y) => Hit(f.Side.At(x, y)));   // the click of a test
             int Under(System.Windows.Input.MouseEventArgs e) { var q = e.GetPosition(box); double k = Sketch.W / w; return f.Side.At(q.X * k, q.Y * k); }
             box.MouseMove += (s, e) => box.Cursor = Under(e) >= 0 ? System.Windows.Input.Cursors.Hand : null;
-            box.MouseLeftButtonUp += (s, e) => { int i = Under(e); if (i >= 0 && list.IsEnabled) list.SelectedIndex = f.Options.IndexOf(f.Side.Name(i)); };
+            box.MouseLeftButtonUp += (s, e) => Hit(Under(e));
             list.SelectionChanged += (s, e) => Draw(); Draw(); return box;
         }
 

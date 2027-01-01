@@ -189,6 +189,23 @@ namespace Ook.Steel.Core.UI
             Log.Write($"FIELDS done: {good} good, {bad.Values.Sum()} bad, {seen.Count} types. " + string.Join("; ", bad.Select(kv => $"{kv.Key} ×{kv.Value}"))); return Result.Succeeded;
         }
 
+        /// <summary>Of a type whose side is chosen on a small plan (V3, V4): the window as it opens and after a click on each face; the list below has to follow.</summary>
+        public static void Sides(Document doc, IConnectionType type, object ctx, string folder, Action<string> bad)
+        {
+            string code = Registry.Code(type.Kind); var f = type.Fields(doc, ctx).FirstOrDefault(x => x.Side != null); if (f == null) { bad(code + ": no field with a plan of the sides"); return; }
+            Directory.CreateDirectory(folder); var h = new TemplateHost { Kind = type.Kind, Code = code, Defaults = () => AutoSize.Defaults(type, doc, ctx) };
+            ParamWindow W() => new ParamWindow(type, type.Fields(doc, ctx), h.Defaults(), v => type.Evaluate(ctx, v), false, h, ctx: ctx); Shot(W(), folder, code + "-open");
+            foreach (var side in f.Side.Names)
+                Shot(W(), folder, code + "-" + side, w =>
+                {
+                    IEnumerable<DependencyObject> Below(DependencyObject o) { for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) { var c = VisualTreeHelper.GetChild(o, i); yield return c; foreach (var x in Below(c)) yield return x; } }
+                    var hit = Below(w).OfType<FrameworkElement>().Where(x => x.Tag is Action<double, double> && x.ActualWidth > 0).Select(x => (Action<double, double>)x.Tag).FirstOrDefault(); if (hit == null) { bad(code + ": the plan is not drawn"); return; }
+                    int face = Enumerable.Range(0, 4).First(i => f.Side.Name(i) == side); var spots = (from x in Enumerable.Range(0, 100) from y in Enumerable.Range(0, 100) select (x: x * Sketch.W / 100, y: y * Sketch.H / 100)).Where(q => f.Side.At(q.x, q.y) == face).ToList();
+                    if (spots.Count == 0) { bad($"{code}: no place to click for {side}"); return; } var at = spots[spots.Count / 2]; hit(at.x, at.y); string got = ((ParamWindow)w).Now()[f.Key];
+                    if (got == side) Log.Write($"SIDES OK {code} {side}: {spots.Count} places"); else bad($"{code}: click on {side} gives {got}");
+                });
+        }
+
         public static void Shot(Window w, string folder, string name, Action<Window> act = null)
         {
             try

@@ -71,6 +71,7 @@ namespace Ook.Steel.ColumnBase
             void One(Document d, string code, FamilyInstance col, string name, bool stay, HashSet<string> kinds)
             {
                 var type = (BaseNode)Registry.Types[BaseNode.Prefix + code]; var m = new List<Element> { col }; BaseCtx c; try { c = (BaseCtx)type.Analyze(d, m); } catch (OokException ex) { throw new Refused(ex.Message); }
+                if (arg.Contains("shots")) { Ook.Steel.Core.UI.UiShots.Sides(d, type, c, Path.Combine(Path.GetDirectoryName(Log.PathName), "ui-shots"), Bad); return; }   // the window only
                 if (stay && !kinds.Add(code + c.C.S)) throw new Refused("shown already");
                 double was = ColumnBottom.Level(col), vol = Volume(col); double? top = c.Concrete?.get_BoundingBox(null)?.Max.Z; var errs = new List<string>(); if (c.Concrete == null) errs.Add("the slab was not found");
                 var p = AutoSize.Defaults(type, d, c); var weak = type.Evaluate(c, p).Where(k => k.Level >= Severity.Warning).Select(k => k.Text).ToList(); Flow.Warnings.Clear();
