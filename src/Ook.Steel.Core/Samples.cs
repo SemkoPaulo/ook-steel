@@ -31,6 +31,20 @@ namespace Ook.Steel.Core
         public static int InTheWay(Document doc, double x0, double y0, double x1, double y1) => new FilteredElementCollector(doc).WhereElementIsNotElementType().WherePasses(new ElementMulticategoryFilter(new List<BuiltInCategory> { BuiltInCategory.OST_StructuralColumns, BuiltInCategory.OST_StructuralFraming }))
             .Select(e => e.get_BoundingBox(null)).Count(b => b != null && U.Mm(b.Max.X) > x0 && U.Mm(b.Min.X) < x1 && U.Mm(b.Max.Y) > y0 && U.Mm(b.Min.Y) < y1);
 
+        /// <summary>Developer command "SampleShots": a picture of every sample view, next to the DLL.</summary>
+        public static Autodesk.Revit.UI.Result Shots(Autodesk.Revit.UI.UIApplication ui)
+        {
+            var doc = ui.ActiveUIDocument.Document; var folder = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Log.PathName), "ui-shots", "samples"); System.IO.Directory.CreateDirectory(folder); int n = 0;
+            foreach (var v in new FilteredElementCollector(doc).OfClass(typeof(View3D)).Cast<View3D>().Where(v => !v.IsTemplate && v.Name.StartsWith("Sample ", StringComparison.Ordinal)))
+                try
+                {
+                    var o = new ImageExportOptions { ExportRange = ExportRange.SetOfViews, FilePath = System.IO.Path.Combine(folder, "s"), HLRandWFViewsFileType = ImageFileType.PNG, ShadowViewsFileType = ImageFileType.PNG, ZoomType = ZoomFitType.FitToPage, PixelSize = 700, FitDirection = FitDirectionType.Horizontal };
+                    o.SetViewsAndSheets(new List<ElementId> { v.Id }); doc.ExportImage(o); n++; foreach (var f in System.IO.Directory.GetFiles(folder, "s*.png").Where(f => System.IO.Path.GetFileName(f).StartsWith("s", StringComparison.Ordinal) && !System.IO.Path.GetFileName(f).StartsWith("sample_", StringComparison.Ordinal))) { var to = System.IO.Path.Combine(folder, "sample_" + string.Concat(v.Name.Substring(7).Split('-')[0].Trim().Replace(' ', '_')) + ".png"); if (System.IO.File.Exists(to)) System.IO.File.Delete(to); System.IO.File.Move(f, to); }
+                }
+                catch (Exception ex) { Log.Write("Sample picture " + v.Name + ": " + ex.Message); }
+            Log.Write("SAMPLES pictures: " + n); return Autodesk.Revit.UI.Result.Succeeded;
+        }
+
         /// <summary>Marks the members (and the slab) of a sample and makes its 3D view, or sets the one from before. name: code first, "B1 I".</summary>
         public static void Show(Document doc, string name, string title, ConnectionRecord rec, IEnumerable<Element> made)
         {
@@ -47,11 +61,13 @@ namespace Ook.Steel.Core
                     v = from != null ? (View3D)doc.GetElement(from.Duplicate(ViewDuplicateOption.Duplicate)) : View3D.CreateIsometric(doc, new FilteredElementCollector(doc).OfClass(typeof(ViewFamilyType)).Cast<ViewFamilyType>().First(x => x.ViewFamily == ViewFamily.ThreeDimensional).Id);
                     v.Name = full;
                 }
-                v.ViewTemplateId = ElementId.InvalidElementId; v.DetailLevel = ViewDetailLevel.Fine; if (!v.IsLocked) v.SetOrientation(new ViewOrientation3D(XYZ.Zero, new XYZ(1, 1, 1.63).Normalize(), new XYZ(1, 1, -1.2270).Normalize())); doc.Regenerate();
+                v.ViewTemplateId = ElementId.InvalidElementId; v.DetailLevel = ViewDetailLevel.Fine; v.DisplayStyle = DisplayStyle.ShadingWithEdges;
+                // from the side of the second beam, where the joint is open to the eye
+                double x = list.OfType<Floor>().Any() ? 1 : -1; if (!v.IsLocked) v.SetOrientation(new ViewOrientation3D(XYZ.Zero, new XYZ(x, 1, 2.5).Normalize(), new XYZ(x, 1, -0.8).Normalize())); doc.Regenerate();
                 XYZ lo = null, hi = null;
                 foreach (var b in rec.Parts.Select(doc.GetElement).Where(e => e != null).Select(e => e.get_BoundingBox(null)).Where(b => b != null))
                 { lo = lo == null ? b.Min : new XYZ(Math.Min(lo.X, b.Min.X), Math.Min(lo.Y, b.Min.Y), Math.Min(lo.Z, b.Min.Z)); hi = hi == null ? b.Max : new XYZ(Math.Max(hi.X, b.Max.X), Math.Max(hi.Y, b.Max.Y), Math.Max(hi.Z, b.Max.Z)); }
-                var m = new XYZ(1, 1, 1) * U.Ft(400); v.IsSectionBoxActive = true; v.SetSectionBox(new BoundingBoxXYZ { Min = lo - m, Max = hi + m });
+                var m = new XYZ(1, 1, 1) * U.Ft(300); v.IsSectionBoxActive = true; v.SetSectionBox(new BoundingBoxXYZ { Min = lo - m, Max = hi + m });
                 foreach (var e in list.OfType<Floor>()) v.SetElementOverrides(e.Id, new OverrideGraphicSettings().SetSurfaceTransparency(75));
                 if (t.Commit() != TransactionStatus.Committed) throw new OokException("The view of the sample was not made.");
             }

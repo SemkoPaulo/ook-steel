@@ -24,22 +24,26 @@ namespace Ook.Steel.ColumnBase
             string stop = Path.Combine(Path.GetDirectoryName(Log.PathName), "ook-stop.txt"); if (File.Exists(stop)) File.Delete(stop);
             var time = Stopwatch.StartNew(); bool quiet = Flow.Quiet; Flow.Quiet = true; int ok = 0, bad = 0, n = 0; var refused = new Dictionary<string, int>(); var shown = new HashSet<string>();
             void Say(string s) => Log.Write("BASETEST " + s); void Bad(string s) { bad++; Log.Write("BAD BaseTest " + s); }
-            Say(arg + " start"); var posts = arg.Contains("posts") ? TestPost.Files(ui.Application, 100, 300) : null;   // "posts": only square tubes made for the test (few models have them as columns)
+            Say(arg + " start"); var posts = arg.Contains("posts") || keep ? TestPost.Files(ui.Application, 100, 300) : null;   // "posts": only square tubes made for the test (few models have them as columns)
             using (new Unattended(ui))
             using (var all = new TransactionGroup(doc, "Ook base test"))
                 try
                 {
-                    all.Start(); var level = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().OrderBy(l => Math.Abs(l.Elevation)).First(); var floor = Slab(doc); var made = new List<FamilySymbol>();
+                    all.Start(); if (keep) Say("old samples removed: " + Samples.Clear(doc, c => BaseRules.Codes.Contains(c) && codes.Contains(c))); if (keep && Samples.InTheWay(doc, 57000, 57000, 105000, 80000) is var way && way > 0 && Opt("codes") == null) throw new OokException(way + " members stand where the samples go.");
+                    var level = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().OrderBy(l => Math.Abs(l.Elevation)).First(); var floor = Slab(doc); var made = new List<FamilySymbol>();
                     if (posts != null) using (var t = new Transaction(doc, "test posts")) { SelfTest.Quiet(t); t.Start(); foreach (var (_, file) in posts) if (doc.LoadFamily(file, out var fam)) made.Add((FamilySymbol)doc.GetElement(fam.GetFamilySymbolIds().First())); t.Commit(); }
-                    foreach (var sym in posts != null ? made : Sections(doc, sizes))
+                    // samples: every type on every shape it takes, columns about 300 deep, posts about 100
+                    var list = keep ? codes.SelectMany(c => Sections(doc, sizes).Concat(made).GroupBy(s => s.Id).Select(g => g.First()).OrderBy(s => Math.Abs(Size(s) - (c[0] == 'B' ? 300 : 100))).Select(s => (sym: s, codes: new List<string> { c }))).ToList() : (posts != null ? made : Sections(doc, sizes)).Select(s => (sym: s, codes)).ToList(); int row = 0;
+                    var thick = keep ? Thick(doc, floor) : floor;
+                    foreach (var (sym, some) in list)
                     {
                         if (time.Elapsed.TotalMinutes > limit || File.Exists(stop)) { Say("NOT DONE: " + sym.Name); break; }
-                        foreach (var code in codes)
+                        foreach (var code in some)
                         {
-                            string name = $"{code} {sym.FamilyName} {sym.Name}"; var tg = keep ? null : new TransactionGroup(doc, "one base");
+                            string name = $"{code} {sym.FamilyName} {sym.Name}"; var tg = new TransactionGroup(doc, "one base"); int spot = keep ? row : n;
                             try
                             {
-                                tg?.Start(); var at = new XYZ(U.Ft((keep ? 60000 : 200000) + 3000 * (n % 13)), U.Ft((keep ? 60000 : 200000) + 3000 * (n / 13)), level.Elevation); double turn = keep ? 0 : n % 3 * 35;
+                                tg?.Start(); var at = new XYZ(U.Ft((keep ? 60000 : 200000) + 3000 * (spot % 13)), U.Ft((keep ? 60000 : 200000) + 3000 * (spot / 13)), level.Elevation); double turn = keep ? 0 : n % 3 * 35;
                                 FamilyInstance col; double low = code == "V6" ? 1000 : 0, half;
                                 using (var t = new Transaction(doc, "test column"))
                                 {
@@ -49,16 +53,15 @@ namespace Ook.Steel.ColumnBase
                                     if (lean > 0) { Lean(doc, col, lean, n * 50); if (col.get_BoundingBox(null) is BoundingBoxXYZ lb) at = new XYZ(at.X, at.Y, lb.Min.Z); }
                                     var bb = col.get_BoundingBox(null); var mid = (bb.Min + bb.Max) / 2; half = 0;
                                     if (code == "V6") try { var c0 = BaseCtx.Of(doc, new List<Element> { col }, code); half = U.Ft(c0.C.H / 2 + 30); mid = new XYZ(c0.O.X, c0.O.Y, 0) + c0.X * (half + U.Ft(700)); Floor(doc, floor, level, mid, c0.X); } catch (OokException) { }
-                                    else Floor(doc, floor, level, mid, XYZ.BasisX);
+                                    else Floor(doc, thick, level, mid, XYZ.BasisX);
                                     if (t.Commit() != TransactionStatus.Committed) throw new OokException("Test column not placed.");
                                 }
                                 n++; One(doc, code, col, name, keep, shown);
-                                if (keep) tg = null; else tg.RollBack();
+                                if (keep) { tg.Assimilate(); row++; } else tg.RollBack();
                             }
-                            catch (Refused ex) { string k = code + ": " + ex.Message; refused[k] = refused.TryGetValue(k, out var q) ? q + 1 : 1; if (keep) Drop(); }
+                            catch (Refused ex) { string k = code + ": " + ex.Message; refused[k] = refused.TryGetValue(k, out var q) ? q + 1 : 1; }
                             catch (Exception ex) { if (!(ex is OokException)) Log.Write(ex.ToString()); Bad(name + ": " + ex.Message); }
                             finally { if (tg != null && tg.HasStarted() && !tg.HasEnded()) tg.RollBack(); tg?.Dispose(); Flow.Warnings.Clear(); }
-                            void Drop() { }
                         }
                     }
                     if (keep) all.Assimilate();
@@ -75,7 +78,7 @@ namespace Ook.Steel.ColumnBase
                 if (stay && !kinds.Add(code + c.C.S)) throw new Refused("shown already");
                 double was = ColumnBottom.Level(col), vol = Volume(col); double? top = c.Concrete?.get_BoundingBox(null)?.Max.Z; var errs = new List<string>(); if (c.Concrete == null) errs.Add("the slab was not found");
                 var p = AutoSize.Defaults(type, d, c); var weak = type.Evaluate(c, p).Where(k => k.Level >= Severity.Warning).Select(k => k.Text).ToList(); Flow.Warnings.Clear();
-                var rec = Flow.Run(d, type, m, p, null, type.Title); errs.AddRange(Verify(d, rec, "build")); Place("build"); string notes = string.Join(" ¦ ", Flow.Warnings.Distinct());
+                var rec = Flow.Run(d, type, m, p, null, type.Title); errs.AddRange(Verify(d, rec, "build")); Place("build"); if (stay) Samples.Show(d, code + " " + Shaped(c.C.S), type.Title, rec, new[] { col, c.Concrete }); string notes = string.Join(" ¦ ", Flow.Warnings.Distinct());
                 if (!stay)
                 {
                     // analysed again as Edit does it: the concrete and the old lower end are found although the column is shorter
@@ -128,9 +131,16 @@ namespace Ook.Steel.ColumnBase
         }
 
         /// <summary>Of every steel column family in the project the types nearest to these sizes.</summary>
+        static string Shaped(Shape s) => s == Shape.I ? "I section" : s == Shape.U ? "channel" : s == Shape.Q ? "square tube" : "round tube";
+        /// <summary>A slab deep enough for every anchor.</summary>
+        static ElementId Thick(Document doc, ElementId from)
+        {
+            const string name = "Ook sample slab 1000"; var old = new FilteredElementCollector(doc).OfClass(typeof(FloorType)).FirstOrDefault(t => t.Name == name); if (old != null) return old.Id;
+            using (var t = new Transaction(doc, "sample slab")) { SelfTest.Quiet(t); t.Start(); var ft = (FloorType)((FloorType)doc.GetElement(from)).Duplicate(name); var cs = ft.GetCompoundStructure(); var ls = cs.GetLayers(); int i = Enumerable.Range(0, ls.Count).OrderByDescending(k => ls[k].Width).First(); cs.SetLayerWidth(i, ls[i].Width + U.Ft(1000) - cs.GetWidth()); ft.SetCompoundStructure(cs); t.Commit(); return ft.Id; }
+        }
+        static double Size(FamilySymbol s) { var m = System.Text.RegularExpressions.Regex.Match(s.Name, @"\d+([.,]\d+)?"); double v = m.Success ? double.Parse(m.Value.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture) : 0; return v < 41 ? v * 10 : v; }
         static List<FamilySymbol> Sections(Document doc, List<double> sizes)
         {
-            double Size(FamilySymbol s) { var m = System.Text.RegularExpressions.Regex.Match(s.Name, @"\d+([.,]\d+)?"); double v = m.Success ? double.Parse(m.Value.Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture) : 0; return v < 41 ? v * 10 : v; }
             var res = new List<FamilySymbol>();
             foreach (var f in new FilteredElementCollector(doc).OfClass(typeof(FamilySymbol)).OfCategory(BuiltInCategory.OST_StructuralColumns).Cast<FamilySymbol>().GroupBy(s => s.Family.Id))
             {

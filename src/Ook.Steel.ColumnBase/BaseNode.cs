@@ -119,7 +119,7 @@ namespace Ook.Steel.ColumnBase
             string name = "Grout " + U.F(t); var all = new FilteredElementCollector(doc).OfClass(typeof(FloorType)).Cast<FloorType>().Where(x => !x.IsFoundationSlab && x.GetCompoundStructure() != null).ToList();
             bool Fits(FloorType x) => x.Name.StartsWith(name, StringComparison.Ordinal) && Math.Abs(U.Mm(x.GetCompoundStructure().GetWidth()) - t) < 0.01; if (all.FirstOrDefault(Fits) is FloorType old) return old.Id;
             if (all.Count == 0) throw new OokException("the project has no floor type"); string free = name; for (int i = 2; all.Any(x => x.Name == free); i++) free = name + " (" + i + ")";
-            var type = (FloorType)all[0].Duplicate(free); type.SetCompoundStructure(CompoundStructure.CreateSingleLayerCompoundStructure(MaterialFunctionAssignment.Structure, U.Ft(t), Material(doc)));
+            var type = (FloorType)all[0].Duplicate(free); var cs = CompoundStructure.CreateSingleLayerCompoundStructure(MaterialFunctionAssignment.Structure, U.Ft(t), Material(doc)); cs.EndCap = EndCapCondition.NoEndCap; type.SetCompoundStructure(cs);
             foreach (Parameter q in type.Parameters) if (q.StorageType == StorageType.String && !q.IsReadOnly && !string.IsNullOrEmpty(q.AsString()) && q.Id != new ElementId(BuiltInParameter.ALL_MODEL_TYPE_NAME) && q.Id != new ElementId(BuiltInParameter.SYMBOL_NAME_PARAM)) try { q.Set(""); } catch (Exception ex) { Log.Write("Grout type: " + ex.Message); }
             Log.Write("Created floor type " + free); return type.Id;
         }
