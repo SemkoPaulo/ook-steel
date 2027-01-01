@@ -14,7 +14,8 @@ namespace Ook.Steel.BeamBeam
         public static readonly string[] Names = Level.Concat(Level.Concat(new[] { "L3", "Q4" }).Select(n => n + ".slope")).Concat(new[] { "L5", "L5.level" }).ToArray();
         const double Hm = 330, Bm = 170, Tm = 13, Wm = 8, H = 200, T = 11, S = 7, U = 75, I = 100, Q = 60, Y0 = -400, Y1 = 330;
 
-        static Iso Rafter(double slope = 0, double x0 = -300, double x1 = 330) { var s = new Iso(); return s.At(0, 0, 0, 90, slope).BeamI(x0, x1, 0, Hm, Bm, Tm, Wm, Iso.Column); }
+        /// <summary>On a slope the far end stays hidden behind the purlin.</summary>
+        static Iso Rafter(double slope = 0) { var s = new Iso(); return s.At(0, 0, 0, 90, slope).BeamI(-300, slope > 0 ? 200 : 330, 0, Hm, Bm, Tm, Wm, Iso.Column); }
         /// <summary>Channel with its back at x = 0 to the viewer, toes up the roof.</summary>
         static void Ch(Iso s, double z, double y0 = Y0, double y1 = Y1) => s.PlateXZ(y0, y1, Iso.Beam, new[] {
             new[] { 0, z, U, z, U, z + T, S, z + T, 0, z + T }, new[] { 0, z + T, S, z + T, S, z + H - T, 0, z + H - T }, new[] { 0, z + H - T, S, z + H - T, U, z + H - T, U, z + H, 0, z + H } });
@@ -61,9 +62,10 @@ namespace Ook.Steel.BeamBeam
             }
             return s.ToSketch();
         }
+        // a channel shows its toes here: the bolts are between its flanges
         static Sketch Flanges(double slope, bool channel = false)
         {
-            var s = Rafter(slope); if (channel) Ch(s, 0); else Dbl(s, 0); foreach (var x in channel ? new[] { 45.0 } : new[] { -30.0, 30 }) foreach (var y in new[] { -46.0, 46 }) s.Bolt('z', x, y, 0, T, -Tm, 14); return s.ToSketch();
+            var s = Rafter(slope); if (channel) s.PlateXZ(Y0, Y1, Iso.Beam, new[] { new[] { -U, 0, 0, 0, 0, T, -S, T, -U, T }, new[] { -S, T, 0, T, 0, H - T, -S, H - T }, new[] { -U, H - T, -S, H - T, 0, H - T, 0, H, -U, H } }); else Dbl(s, 0); foreach (var x in channel ? new[] { -45.0 } : new[] { -30.0, 30 }) foreach (var y in new[] { -46.0, 46 }) s.Bolt('z', x, y, 0, T, -Tm, 14); return s.ToSketch();
         }
         static Sketch Over(double slope)
         {

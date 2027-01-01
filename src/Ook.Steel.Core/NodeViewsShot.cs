@@ -119,7 +119,7 @@ namespace Ook.Steel.Core
                         var rec = was;
                         if (rebuild) try { rec = Flow.Run(doc, Registry.Types[was.Kind], was.Members.Select(doc.GetElement).ToList(), new ParamSet(was.Params), was, "rebuild"); } catch (Exception ex) { Log.Write("SHOT not rebuilt: " + ex.Message); }
                         k++; if (pick != null) Log.Write($"SHOT {k} = {Sample(rec)}"); var src = NodeViews.SourceOf(doc, rec.Parts.Select(doc.GetElement).Where(e => e != null), null);
-                        var o = new NodeViewOptions { Name = "OOK SHOT " + k, Scale = 10, Sides = new List<string> { "Front", "Right", "Top" }, View3D = true, Rotate = true, Dims = true, DimType = NodeAnnotations.DefaultType(doc) };
+                        var o = new NodeViewOptions { Name = "OOK SHOT " + k, Scale = 10, Sides = new List<string> { "Front", "Right", "Top" }, View3D = true, Rotate = true, Dims = true, DimType = (arg.Split(' ').Contains("best") ? NodeAnnotations.BestType(doc, NodeAnnotations.Types(doc))?.Id : null) ?? NodeAnnotations.DefaultType(doc) };
                         NodeViews.Outcome res;
                         using (var t = new Transaction(doc, "displaced view"))
                         {

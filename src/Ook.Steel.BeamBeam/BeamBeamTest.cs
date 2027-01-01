@@ -121,7 +121,7 @@ namespace Ook.Steel.BeamBeam
             void One(string code, List<Element> made, string name)
             {
                 var type = (JointNode)Registry.Types[JointNode.Prefix + code]; var m = JointPairs.Order(made[0], made[1]).ToList(); var errs = new List<string>();
-                var before = made.Select(Print).ToList(); var c = (JointCtx)type.Analyze(doc, m); if (made.Count == 3 && !c.Two && code != "L1") errs.Add("the opposite beam was not found");
+                var before = made.Select(Print).ToList(); var c = (JointCtx)type.Analyze(doc, m); Log.Write($"BEAMTEST card {JointCards.Variant(code, c)}: skew {c.J.Skew:0.#}, slope {c.J.Slope:0.#}"); if (made.Count == 3 && !c.Two && code != "L1") errs.Add("the opposite beam was not found");
                 var p = AutoSize.Defaults(type, doc, c); var weak = type.Evaluate(c, p).Where(k => k.Level >= Severity.Warning).Select(k => k.Text).ToList(); if (Check.Blocking(type.Evaluate(c, p), p) is Check no) errs.Add("automatic sizes blocked: " + no.Text); Flow.Warnings.Clear();
                 var rec = Flow.Run(doc, type, m, p, null, type.Title); errs.AddRange(Parts(rec, "build")); Straight("build"); if (keep) Samples.Show(doc, code, type.Title, rec, made); string notes = string.Join(" ¦ ", Flow.Warnings.Distinct()), first = string.Join(";", made.Select(Print));
                 if (!keep)

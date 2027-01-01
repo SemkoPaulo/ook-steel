@@ -190,6 +190,11 @@ static class Program
                     bool ok = (j.Slope > 1) == w.Contains("up") && (j.Slope < -1) == w.Contains("down") && (j.Skew > 1) == w.Contains("turn") && (j.Skew < -1) == w.Contains("skew") && roof == (w.Contains("slope") || n == "L5") && JointCards.Names.Contains(n);
                     if (!ok && wrongs++ < 20) Console.WriteLine($"card {n} for {code} {k.Name}: skew {j.Skew:0.#}, slope {j.Slope:0.#}, up {j.Up.Y:0.##}");
                 }
+                // beam to column: the types that take sloped beams have three different pictures
+                foreach (var t in Ook.Steel.BeamColumn.Plugin.Types.Select(t => t.Kind.Substring(t.Kind.IndexOf('.') + 1)).Distinct())
+                {
+                    string Pic(double v) => Ook.Steel.BeamColumn.IsoCards.Card(t, new Ook.Steel.BeamColumn.IsoView { Slopes = new[] { v, v } }).ToSvg(330); try { string l = Pic(0), u = Pic(10), f = Pic(-10); Console.WriteLine($"  column {t}: {(l == u || l == f || u == f ? "ONE PICTURE" : "follows the slope")}"); } catch (Exception ex) { Console.WriteLine($"  column {t}: {ex.Message}"); }
+                }
                 foreach (var q in seen) Console.WriteLine($"  {q.Key}: {q.Value}"); Console.WriteLine($"{JointCards.Names.Length} cards, faces outside their plane {Ook.Steel.Core.UI.Iso.Folded}; {all} joints, {wrongs} with a wrong card"); return wrongs > 0 ? 1 : 0;
             }
             if (args.Contains("purlins")) { foreach (var n in PurlinCards.Names) sb.Append($"<figure>{JointCards.Named(n).ToSvg(330)}<figcaption>{n}</figcaption></figure>"); System.IO.File.WriteAllText(html, sb.ToString()); return 0; }
