@@ -147,6 +147,34 @@ static class Program
     static int Main(string[] args)
     {
         string only = args.FirstOrDefault(a => JointRules.Codes.Contains(a)), part = args.FirstOrDefault(a => a != only && !a.StartsWith("-") && !a.EndsWith(".html")); bool verbose = args.Contains("-v"); int runs = 0, wrong = 0, notes = 0; string html = args.FirstOrDefault(a => a.EndsWith(".html")); var why = new Dictionary<string, int>();
+        if (args.Contains("hand"))   // every field typed by hand on a few pairs, the way the window does it: JointCheck hand [code] [-v]
+        {
+            var say = new SortedDictionary<string, (int n, string first)>(); void Add(string key, string first) { say.TryGetValue(key, out var v); say[key] = (v.n + 1, v.first ?? first); }
+            foreach (var code in JointRules.Codes.Where(c => only == null || c == only))
+            {
+                var cases = new List<(Case k, JointData d)>(); foreach (var k in Cases(code)) { if (part != null && part != "hand" && !k.Name.Contains(part)) continue; try { cases.Add((k, JointData.Of(code, k.A, k.B, k.C))); } catch (OokException) { } }
+                int want = args.Contains("-more") ? 24 : 8; double step = Math.Max(1, cases.Count / (double)want); var pick = Enumerable.Range(0, Math.Min(want, cases.Count)).Select(i => cases[(int)(i * step)]).ToList();
+                foreach (var (k, d) in pick)
+                {
+                    var fields = JointRules.Fields(code, d); var auto = new AutoSize(fields, v => JointRules.Evaluate(code, d, v)); var all = new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number || f.Kind == FieldKind.Choice).Select(f => f.Key)); var p0 = JointRules.Defaults(code, d); var b = auto.Tune(p0, all); int had = JointRules.Evaluate(code, d, b).Count(c => c.Level == Severity.Error);
+                    foreach (var f in fields.Where(f => f.Kind != FieldKind.Info && f.Inner == null && f.Applies(fields, b)))
+                    {
+                        string now = b.S(f.Key); var vals = new List<string>(); if (f.Kind == FieldKind.Bool) vals.Add(b.B(f.Key) ? "0" : "1"); else if (f.Kind == FieldKind.Choice) { int i = f.Options.IndexOf(now); foreach (var t in new[] { i - 2, i - 1, i + 1, i + 2, f.Options.Count - 1 }) if (t >= 0 && t < f.Options.Count && t != i) vals.Add(f.Options[t]); }
+                        else if (f.Count) foreach (var t in new[] { -1, 1, 2 }) { if (b.I(f.Key) + t >= 1) vals.Add((b.I(f.Key) + t).ToString()); } else foreach (var t in new[] { -20.0, -10, -5, 5, 10, 20, 50 }) { double v = Math.Round(b.D(f.Key) + t); if (v >= 0) vals.Add(U.F(v)); }
+                        foreach (var t in vals.Distinct())
+                        {
+                            runs++; var v = new ParamSet(b) { [f.Key] = t }; var free = new HashSet<string>(all); free.Remove(f.Key); ParamSet r; try { r = auto.Solve(new ParamSet(p0), v, free); } catch (Exception ex) { wrong++; Add($"{code} {f.Key} THROWS {ex.GetType().Name}", $"{k.Name} {now}>{t} {ex.Message}"); continue; }
+                            string id = $"{k.Name}: {now}>{t}"; if (r.S(f.Key) != t && !(U.TryParse(r.S(f.Key), out var x1) && U.TryParse(t, out var x2) && Math.Abs(x1 - x2) < 0.01)) { wrong++; Add($"{code} {f.Key} NOT KEPT", id + " became " + r.S(f.Key)); }
+                            List<Check> checks; List<string> bad; try { checks = JointRules.Evaluate(code, d, r); var x = JointRules.Of(code, d, r); bad = Geometry(x, x.Make()); } catch (Exception ex) { wrong++; Add($"{code} {f.Key} EVALUATE THROWS {ex.GetType().Name}", id + " " + ex.Message); continue; }
+                            var err = checks.Where(c => c.Level == Severity.Error).ToList(); if (bad.Count > 0 && err.Count == 0 && code != "Q1") { wrong++; Add($"{code} {f.Key} SILENT CLASH " + System.Text.RegularExpressions.Regex.Replace(bad[0], "[0-9.]+", "#"), id + ": " + string.Join("; ", bad.Take(3))); }
+                            if (err.Count > had) { notes++; if (verbose) Add($"{code} {f.Key} refused: " + System.Text.RegularExpressions.Regex.Replace(err[0].Text, "-?[0-9.]+", "#"), id + ": " + err[0].Text); }
+                            if (r.Where(q => q.Key != f.Key && b.S(q.Key) != q.Value).Count() == 0 && f.Kind != FieldKind.Bool && bad.Count == 0 && err.Count == 0) { }
+                        }
+                    }
+                }
+            }
+            foreach (var q in say) Console.WriteLine($"{q.Value.n} x {q.Key}   e.g. {q.Value.first}"); Console.WriteLine($"hand: {runs} changes, {wrong} faults, {notes} refused with a reason"); return wrong;
+        }
         foreach (var code in JointRules.Codes.Where(c => only == null || c == only))
         {
             int r0 = runs, w0 = wrong, n0 = notes, no = 0; var reasons = new Dictionary<string, int>(); var fails = new Dictionary<string, (int n, string first)>(); long most = 0;

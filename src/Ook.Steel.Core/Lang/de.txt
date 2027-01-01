@@ -2602,3 +2602,7 @@ Cap plate shape => Form der Kopfplatte
 Round => Rund
 Octagonal => Achteckig
 Square => Quadratisch
+Ribs and upright plates inside the base plate by => Rippen und stehende Bleche innerhalb der Fußplatte um
+Beam end clear of the stiffener weld => Trägerende bis zur Steifennaht
+Seat beyond its rib and weld => Überstand der Konsole über Rippe und Naht
+End cap beyond the tongue plate and its weld, room => Kopfplatte neben der Lasche und ihrer Naht, Platz

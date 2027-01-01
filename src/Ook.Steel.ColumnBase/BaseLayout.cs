@@ -207,46 +207,46 @@ namespace Ook.Steel.ColumnBase
                 for (int i = 0; i < Count; i++) Rib("rib" + k++, 360.0 * i / Count, r0, PlateL / 2 - r0 - 10, h, 0, t, z);
                 return;
             }
-            double lx = PlateL / 2 - Hx - 10;
+            double lx = PlateL / 2 - Hx - 10, sx = Circle ? 0 : Sx, sy = Sy;   // each rib runs to the edge of the plate on its side
             if (C.S == Shape.Q && !P.B("n8"))
             {
-                Corner4(z); double ly = PlateW / 2 - Hy - 10; Rib("rib0", 0, Hx, lx, h, 0, t, z); Rib("rib1", 180, Hx, lx, h, 0, t, z); Rib("rib2", 90, Hy, ly, h, 0, t, z); Rib("rib3", 270, Hy, ly, h, 0, t, z); return;
+                Corner4(z); double ly = PlateW / 2 - Hy - 10; Rib("rib0", 0, Hx, lx + sx, h, 0, t, z); Rib("rib1", 180, Hx, lx - sx, h, 0, t, z); Rib("rib2", 90, Hy, ly + sy, h, 0, t, z); Rib("rib3", 270, Hy, ly - sy, h, 0, t, z); return;
             }
             if (C.S == Shape.Q)
             {
                 double s = D("ap") / 2, dy = (D("ax") - C.H + C.B) / 2, ly = PlateW / 2 - Hy - 10;
                 foreach (var i in Sg) foreach (var j in Sg) OnBase(z, (i * D("ax") / 2, j * s), (j * s, i * dy));
-                Rib("rib0", 0, Hx, lx, h, 0, t, z); Rib("rib1", 180, Hx, lx, h, 0, t, z); Rib("rib2", 90, Hy, ly, h, 0, t, z); Rib("rib3", 270, Hy, ly, h, 0, t, z);
+                Rib("rib0", 0, Hx, lx + sx, h, 0, t, z); Rib("rib1", 180, Hx, lx - sx, h, 0, t, z); Rib("rib2", 90, Hy, ly + sy, h, 0, t, z); Rib("rib3", 270, Hy, ly - sy, h, 0, t, z);
                 return;
             }
             var ys = RowsY(); foreach (var i in Sg) foreach (var y in ys) OnBase(z, (i * D("ax") / 2, y));
             // one rib between each two rows
-            for (int i = 0; i + 1 < ys.Length; i++) { double m = (ys[i] + ys[i + 1]) / 2; Rib("rib" + k++, 0, Hx, lx, h, m, t, z); Rib("rib" + k++, 180, Hx, lx, h, -m, t, z); }
+            for (int i = 0; i + 1 < ys.Length; i++) { double m = (ys[i] + ys[i + 1]) / 2; Rib("rib" + k++, 0, Hx, lx + sx, h, m, t, z); Rib("rib" + k++, 180, Hx, lx - sx, h, -m, t, z); }
         }
         void B6()
         {
-            double z = Start(), t = D("tv"), h = D("hv"), half = PlateL / 2 - 10, tr = D("tr"), rx = D("ax") / 2 - D("rx"), end = PlateW / 2 - 10, lr = end - Hy - t; int k = 0; double c = Kf + 6;
+            double z = Start(), t = D("tv"), h = D("hv"), half = PlateL / 2 - 10, tr = D("tr"), rx = D("ax") / 2 - D("rx"), end = PlateW / 2 - 10; int k = 0; double c = Kf + 6;
             foreach (var j in Sg)
             {
                 string id = "trav" + k; var o = Y * j;
-                var p = Add(id, new P3(j * half, j * Hy, z), X * -j, Z, 2 * half, h, t, PartRole.Cover); double low = Math.Max(40, h * 0.4), slope = Math.Max(0, half - Hx - 25);
-                p.Cut(false, true, slope, h - low); p.Cut(true, true, slope, h - low);
-                Weld("traverse", "base", new P3(-half + 2, j * (Hy + t), z), X, Z, o, 2 * half - 4, Kr);
+                var p = Add(id, new P3(j * half + Sx, j * Hy, z), X * -j, Z, 2 * half, h, t, PartRole.Cover); double low = Math.Max(40, h * 0.4), lr = end - Hy - t + j * Sy; double Slope(double i) => Math.Max(0, half + i * Sx - Hx - 25);   // the plate may be moved off the column
+                p.Cut(false, true, Slope(j), h - low); p.Cut(true, true, Slope(-j), h - low);
+                Weld("traverse", "base", new P3(Sx - half + 2, j * (Hy + t), z), X, Z, o, 2 * half - 4, Kr);
                 foreach (var i in Sg)
                 {
                     double from = Hx + c;   // inside, beside the column
-                    Weld("traverse", "base", new P3(i * from, j * Hy, z), X * i, Z, o * -1, half - 2 - from, Kr);
+                    Weld("traverse", "base", new P3(i * from, j * Hy, z), X * i, Z, o * -1, half + i * Sx - 2 - from, Kr);
                     if (C.S == Shape.Q && C.Cr > 0.5) continue;
                     Weld("traverse", id, new P3(i * Hx, j * Hy, z + c), Z, o * -1, X * i, h - c - 2, Kr);
                     if (C.Open) Weld("traverse", id, new P3(i * (Hx - C.TfAt(1e9)), j * Hy, z + c), Z, o * -1, X * -i, h - c - 2, Kr);
                     }
                 if (C.S == Shape.Q && C.Cr > 0.5)
                 {
-                    double a = Math.Min(Hx - C.Cr, half - slope); Weld("traverse", id, new P3(-a, j * Hy, z + h), X, Z, o, 2 * a, Math.Min(Kr, (int)t));
+                    double a = new[] { Hx - C.Cr, half + Sx - Slope(1), half - Sx - Slope(-1) }.Min(); Weld("traverse", id, new P3(-a, j * Hy, z + h), X, Z, o, 2 * a, Math.Min(Kr, (int)t));
                 }
                 foreach (var i in Sg)
                 {
-                    Rib("out" + k + (i < 0 ? "a" : "b"), j > 0 ? 90 : 270, Hy + t, lr, D("hr"), -j * i * rx, tr, z);
+                    Rib("out" + k + (i < 0 ? "a" : "b"), j > 0 ? 90 : 270, Hy + t, lr, D("hr"), -j * (i * rx + Sx), tr, z);
                     OnBase(z, (i * D("ax") / 2, j * D("ay") / 2));
                 }
                 k++;

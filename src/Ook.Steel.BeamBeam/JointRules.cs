@@ -143,10 +143,22 @@ namespace Ook.Steel.BeamBeam
             if (jd.Alt == null || p.S("run") == p.S("runOf") || jd.Def1 == null) return; var (old, now) = p.S("run") == jd.Run1 ? (jd.Def0, jd.Def1) : (jd.Def1, jd.Def0);
             foreach (var k in now.Keys.ToList()) if (k != "run" && old.S(k) == p.S(k)) p[k] = now[k]; p["runOf"] = p.S("run");
         }
-        static ParamSet Sizes(string code, JointData jd, Joint j)
+        /// <summary>Usual values for a bolt or an angle that was typed by hand: its own edges, pitches, gauge and plate, not only the least ones that pass the checks. null: nothing was chosen differently.</summary>
+        static Func<ParamSet, ParamSet> Usual(string code, JointData jd)
         {
-             var p = new ParamSet(); Sec m = j.M.C, c = j.S.C; var s = new Side(0, j.S); double h = c.H; bool q = Small(code); int d = BoltFor(h); JBuilder B(ParamSet v) => new JBuilder(code, j, v); var x = B(p); double wall = x.Wall;
-            p.Set("welds", true); p["weldAt"] = "Shop"; p["side"] = "Right"; p.Set("gap", 10); p.Set("nl", 10);
+            ParamSet plain = null, last = null; Joint of = null; string key = null;
+            return p =>
+            {
+                var j = jd.Alt != null && p.S("run") == jd.Run1 ? jd.Alt : jd.J; if (plain == null || of != j) { plain = Sizes(code, jd, j); of = j; key = null; }
+                var given = new ParamSet(); foreach (var k in new[] { "bolt", "angle" }) if (plain.ContainsKey(k) && p.ContainsKey(k) && p.S(k) != plain.S(k)) given[k] = p.S(k);
+                if (given.Count == 0) return null; string now = string.Join(";", given.Select(k => k.Key + "=" + k.Value)); if (now != key) { last = Sizes(code, jd, j, given); key = now; } return last.S("bolt") == p.S("bolt") && last.S("angle") == p.S("angle") || given.ContainsKey("bolt") && last.S("bolt") == p.S("bolt") ? last : null;
+            };
+        }
+        static ParamSet Sizes(string code, JointData jd, Joint j, ParamSet given = null)
+        {
+             int typed = given != null && given.ContainsKey("bolt") ? int.Parse(given.S("bolt").Substring(1)) : 0; string angle = given != null && given.ContainsKey("angle") ? given.S("angle") : null; int F(int dia) => typed > 0 ? typed : dia; IEnumerable<int> Try(IEnumerable<int> dias) => typed > 0 ? new[] { typed } : dias;
+             var p = new ParamSet(); Sec m = j.M.C, c = j.S.C; var s = new Side(0, j.S); double h = c.H; bool q = Small(code); int d = F(BoltFor(h)); JBuilder B(ParamSet v) => new JBuilder(code, j, v); var x = B(p); double wall = x.Wall;
+            p.Set("welds", true); p["weldAt"] = "Shop"; p["side"] = "Right"; p.Set("gap", h > 610.5 && code != "L2" && code != "M2" ? 20 : 10 /* SCI P358 */); p.Set("nl", 10);
             void Bolt(int dia, double t) { d = dia; p["bolt"] = "M" + d; p.Set("e1", Detailing.DefaultEdge(d, t)); p.Set("e2", Detailing.DefaultEdge(d, t)); p.Set("eb", Detailing.DefaultEdge(d, t)); p.Set("p1", Detailing.DefaultPitch(d, t)); }
             void Notches(double xEnd)
             {
@@ -156,10 +168,11 @@ namespace Ook.Steel.BeamBeam
             // as many rows as the free part of the web takes; smaller bolts and distances where two do not fit
             void Rows(int min = 2, bool upper = false, bool twoOnly = false)
             {
-                foreach (var dia in Dias.Where(v => v <= d && v >= 12).ToList()) foreach (var tight in new[] { false, true })
+                foreach (var dia in Try(Dias.Where(v => v <= d && v >= 12)).ToList()) foreach (var tight in new[] { false, true })
                 {
-                    Bolt(dia, 99); double d0 = Detailing.D0(dia); p["tp"] = Plate(0.5 * dia); if (code == "G5") p["tp"] = Plate(Math.Max(8, 0.5 * dia)); if (tight) { p.Set("e1", C5(1.5 * d0)); p.Set("p1", C5(2.4 * d0)); } if (code == "G5" || code == "G6") Side2(dia, tight);
-                    p.Set("rows", 2); p.Set("top", 0); var l = B(p).Make(); double room = l.Hi - l.Lo - 2 * p.D("e1"); int n = room < 0 ? 0 : (int)Math.Floor(room / p.D("p1") + 1e-6) + 1; if (n < min && !(dia == 12 && tight)) continue;
+                    Bolt(dia, 99); double d0 = Detailing.D0(dia); p["tp"] = Plate(0.5 * dia); if (code == "G5") p["tp"] = Plate(h >= 533 ? 12 : Math.Max(8, 0.5 * dia));   // SCI P358: 200 x 12 and a gauge of 140 from a depth of 533
+                    if (tight) { p.Set("e1", C5(1.5 * d0)); p.Set("p1", C5(2.4 * d0)); } if (code == "G5" || code == "G6") Side2(dia, tight);
+                    p.Set("rows", 2); p.Set("top", 0); var l = B(p).Make(); double room = l.Hi - l.Lo - 2 * p.D("e1"); int n = room < 0 ? 0 : (int)Math.Floor(room / p.D("p1") + 1e-6) + 1; if (n < min && !((dia == 12 || typed > 0) && tight)) continue;
                     n = Math.Max(1, Math.Min(twoOnly ? 2 : 10, n)); p.Set("rows", n); double hp = (n - 1) * p.D("p1") + 2 * p.D("e1"), at = code == "G3" || code == "G5" || code == "G6" ? s.Top(0) : SlopeTop(), tt = at - (l.Hi + l.Lo) / 2 - hp / 2;
                     p.Set("top", Math.Round(upper ? at - l.Hi : hp > l.Hi - l.Lo - 6 ? tt : Math.Round(tt), 2)); return;
                 }
@@ -168,25 +181,25 @@ namespace Ook.Steel.BeamBeam
             void Side2(int dia, bool tight)
             {
                 double nut = JBuilder.Nut(dia), d0 = Detailing.D0(dia);
-                if (code == "G5") { p.Set("kf", Detailing.DefaultLeg(p.D("tp"), c.Tw)); p.Set("g", Math.Max(C5(c.Tw + 2 * (p.D("kf") + nut + 2)), dia >= 20 ? 100 : dia >= 16 ? 90 : 70)); p.Set("e2", C5(1.5 * d0)); }
-                else { var a = AngleDims.Parse(AngleFor(dia)); p["angle"] = a.Name; double w = Math.Max(C5(0.55 * a.A), Math.Ceiling(a.T + a.R + nut)); p.Set("wb", w); p.Set("wc", w); }
+                if (code == "G5") { p.Set("kf", Detailing.DefaultLeg(p.D("tp"), c.Tw)); p.Set("g", Math.Max(C5(c.Tw + 2 * (p.D("kf") + nut + 2)), h >= 533 ? 140 : dia >= 20 ? 100 : dia >= 16 ? 90 : 70)); p.Set("e2", C5(1.5 * d0)); }
+                else { var a = AngleDims.Parse(angle ?? AngleFor(dia)); p["angle"] = a.Name; double w = Math.Max(C5(0.55 * a.A), Math.Ceiling(a.T + a.R + nut)); p.Set("wb", w); p.Set("wc", w); }
             }
             void Seat(int n)
             {
-                int dia = Math.Min(d, FitDia(c)); if (dia < 12) dia = 12; p["bolt"] = "M" + dia; double d0 = Detailing.D0(dia), room = s.Bot(0) + x.FlatHi(s); p["ts"] = Plate(Math.Max(12, Math.Min(20, c.TfTip * 1.1))); p["tst"] = Plate(Math.Max(c.Tw, 10)); p.Set("es", C5(1.5 * d0)); p.Set("ps", C5(3 * d0)); p.Set("gb", Gauge(c, dia));
+                int dia = Math.Min(d, FitDia(c)); if (dia < 12) dia = 12; dia = F(dia); p["bolt"] = "M" + dia; double d0 = Detailing.D0(dia), room = s.Bot(0) + x.FlatHi(s); p["ts"] = Plate(Math.Max(12, Math.Min(20, c.TfTip * 1.1))); p["tst"] = Plate(Math.Max(c.Tw, 10)); p.Set("es", C5(1.5 * d0)); p.Set("ps", C5(3 * d0)); p.Set("gb", Gauge(c, dia));
                 p.Set("a", C5(p.D("gap") + p.D("es") + (n - 1) * p.D("ps") + 1.5 * d0 + 5)); p.Set("bs", Math.Ceiling((c.B + 20) / 10) * 10); p.Set("hs", Math.Max(50, Math.Min(Math.Floor((room - p.D("ts") - 5) / 5) * 5, Math.Max(100, Math.Ceiling(p.D("a") * 1.2 / 10) * 10)))); p.Set("kfr", Detailing.DefaultLeg(Math.Min(p.D("ts"), p.D("tst")), wall));
             }
             switch (code)
             {
                 case "G1": case "G3": case "G4": case "G8":
                     p["tp"] = "10"; p.Set("kf", 6); p.Set("full", true); Notches(x.Xw(s) + 10);
-                    if (code == "G3") { double w = x.Xf(s) - 3 - x.Xw(s) - 10; while (d > 12 && w < 3 * Detailing.D0(d)) d = Dias.First(v => v < d); }
+                    if (code == "G3") { double w = x.Xf(s) - 3 - x.Xw(s) - 10; while (typed == 0 && d > 12 && w < 3 * Detailing.D0(d)) d = Dias.First(v => v < d); }
                     Rows(); p.Set("kf", Detailing.DefaultLeg(p.D("tp"), wall)); if (code == "G3") { double w = x.Xf(s) - 3 - x.Xw(s) - 10, d0 = Detailing.D0(d); p.Set("eb", Math.Min(p.D("eb"), Math.Max(C5(1.5 * d0), Math.Floor((w - 1.5 * d0) / 5) * 5))); }
                     if (Math.Abs(j.Slope) > 0.5 || Math.Abs(j.Skew) > 0.5) p.Set("full", Math.Abs(j.Skew) < 0.5); break;
                 case "G5": p["tp"] = "10"; p.Set("kf", 6); Notches(x.Xw(s) + 10); Rows(); p.Set("kf", Detailing.DefaultLeg(p.D("tp"), c.Tw)); Notches(x.Xw(s) + p.D("tp")); break;
                 case "G6": p["tp"] = "10"; Notches(x.Xw(s) + 10); Rows(); break;
                 case "G7":
-                    p["tp"] = "10"; p["tf2"] = "8"; Notches(x.Xw(s) + 10); Bolt(Math.Min(d, 20), 99); Seat(1); d = int.Parse(p.S("bolt").Substring(1)); p.Set("kf", 6); Rows(2, true, true); p.Set("rows", 2); p["tf2"] = Plate(0.5 * d); p.Set("kf", Detailing.DefaultLeg(p.D("tf2"), wall)); p.Set("gb", Gauge(c, d)); break;
+                    p["tp"] = "10"; p["tf2"] = "8"; Notches(x.Xw(s) + 10); Bolt(F(Math.Min(d, 20)), 99); Seat(1); d = int.Parse(p.S("bolt").Substring(1)); p.Set("kf", 6); Rows(2, true, true); p.Set("rows", 2); p["tf2"] = Plate(0.5 * d); p.Set("kf", Detailing.DefaultLeg(p.D("tf2"), wall)); p.Set("gb", Gauge(c, d)); break;
                 case "M2":
                     Notches(x.Xw(s) + 10); p.Set("blt", false); Bolt(d, 99); Seat(2); d = int.Parse(p.S("bolt").Substring(1)); double dm = Detailing.D0(d); p.Set("frows", h < 240 ? 2 : h < 400 ? 3 : 4); p.Set("fp", C5(3 * dm)); p.Set("fe", C5(1.5 * dm)); p.Set("fe1", C5(1.5 * dm)); p.Set("fg", Gauge(c, d));
                     double wide = Math.Floor((c.B - 2 * 14) / 5) * 5; p.Set("fB", wide); p.Set("fw", Math.Min(wide, Math.Max(50, Math.Floor(0.65 * wide / 5) * 5))); p.Set("fL", Math.Max(120, Math.Ceiling(1.1 * c.B / 10) * 10)); p["tt"] = Plate(c.TfTip * c.B / wide); p.Set("kf", Math.Min(10, Detailing.DefaultLeg(p.D("tt"), c.TfTip))); break;
@@ -194,41 +207,41 @@ namespace Ook.Steel.BeamBeam
                     p["tp"] = Plate(Math.Max(d, c.Tf * 1.2)); p["bolt"] = "M" + d; double mm = Detailing.D0(d), nm = JBuilder.Nut(d); p.Set("kf", Math.Min(8, Detailing.DefaultLeg(Math.Max(c.Tw, 6), Math.Min(c.TfTip, p.D("tp"))))); p.Set("Ls", Math.Max(150, C5(6 * d + 30))); p.Set("g", Math.Max(C5(c.Tw + 2 * (Math.Max(c.R, p.D("kf")) + nm + 2)), Math.Min(C5(0.55 * c.B), 140)));
                     p.Set("bj", Math.Max(Math.Ceiling(((c.S == Shape.U ? 2 * (c.B - c.Tw / 2) : c.B) + 10) / 10) * 10, C5(p.D("g") + 3 * mm))); p.Set("ov", C5(p.D("kf") + 5)); double mb = C5(c.Tf + Math.Max(c.R, p.D("kf")) + nm + 1); p.Set("bt", mb); p.Set("bb", mb); p.Set("bp", C5(3 * mm)); p.Set("nt", h - 2 * mb >= 5.5 * mm ? 2 : 1); p.Set("below", true); p.Set("mx", C5(p.D("kf") + nm + 3)); p.Set("ovb", C5(p.D("mx") + 1.5 * mm)); break;
                 case "L1": case "L2": case "L3":
-                    d = Math.Min(d, Math.Min(FitDia(m), FitDia(c))); Bolt(d, 99); p.Set("gm", Gauge(m, d)); p.Set("gb", Gauge(c, d)); p["tr"] = Plate(Math.Max(8, Math.Max(m.Tw, c.Tw))); p.Set("kf", Detailing.DefaultLeg(p.D("tr"), Math.Min(m.Tw, c.Tw))); p.Set("ribM", code == "L3" || !PurlinRules.Light(j)); p.Set("ribS", code == "L3" || code == "L1" && !PurlinRules.Light(j)); p.Set("ep", C5(p.D("gm") / 2 + 1.5 * Detailing.D0(d)));
+                    d = F(Math.Min(d, Math.Min(FitDia(m), FitDia(c)))); Bolt(d, 99); p.Set("gm", Gauge(m, d)); p.Set("gb", Gauge(c, d)); p["tr"] = Plate(Math.Max(8, Math.Max(m.Tw, c.Tw))); p.Set("kf", Detailing.DefaultLeg(p.D("tr"), Math.Min(m.Tw, c.Tw))); p.Set("ribM", code == "L3" || !PurlinRules.Light(j)); p.Set("ribS", code == "L3" || code == "L1" && !PurlinRules.Light(j)); p.Set("ep", C5(p.D("gm") / 2 + 1.5 * Detailing.D0(d)));
                     if (code == "L2")
                     {
-                        double z = c.H - 2 * (c.Tf + c.R), d0 = Detailing.D0(d); while (d > 12 && z < 2.4 * d0 + 3 * d0) { d = Dias.First(v => v < d); d0 = Detailing.D0(d); } Bolt(d, 99); p.Set("gb", Gauge(c, d)); p.Set("gm", Math.Max(Gauge(m, d), m.S == Shape.U ? 0 : C5(3 * d0 + 10))); p["tp"] = Plate(Math.Max(5, 0.6 * c.Tw)); p.Set("e1", C5(1.5 * d0)); p.Set("e2", C5(1.5 * d0)); p.Set("eb", C5(1.5 * d0)); p.Set("p2", C5(3 * d0)); p.Set("cols", 2);
+                        double z = c.H - 2 * (c.Tf + c.R), d0 = Detailing.D0(d); while (typed == 0 && d > 12 && z < 2.4 * d0 + 3 * d0) { d = Dias.First(v => v < d); d0 = Detailing.D0(d); } Bolt(d, 99); p.Set("gb", Gauge(c, d)); p.Set("gm", Math.Max(Gauge(m, d), m.S == Shape.U ? 0 : C5(3 * d0 + 10))); p["tp"] = Plate(Math.Max(5, 0.6 * c.Tw)); p.Set("e1", C5(1.5 * d0)); p.Set("e2", C5(1.5 * d0)); p.Set("eb", C5(1.5 * d0)); p.Set("p2", C5(3 * d0)); p.Set("cols", 2);
                         int n = Math.Max(1, Math.Min(6, (int)Math.Floor((z - 2 * p.D("e1")) / p.D("p1")) + 1)); p.Set("rows", n); if (n > 1) p.Set("p1", Math.Min(C5(4 * d0), Math.Floor((z - 2 * p.D("e1")) / (n - 1) / 5) * 5));
                     }
                     break;
-                case "L4": case "L5": case "L6": PurlinRules.Sizes(code, j, p, _ => Thick); break;
+                case "L4": case "L5": case "L6": PurlinRules.Sizes(code, j, p, _ => Thick, typed, angle); break;
                 case "N1":
-                    d = Math.Min(h < 140 ? 16 : 20, FitDia(m)); p["bolt"] = "M" + d; p["tp"] = Plate(h < 140 ? 15 : 20); p.Set("kf", Detailing.DefaultLeg(p.D("tp"), c.Thin)); p.Set("g", Gauge(m, d)); p.Set("e1", C5(1.5 * Detailing.D0(d))); p.Set("ay", 2 * C5(s.Half(new P3(0, 1, 0)) + p.D("kf") + AnchorSizes.All[d].D2 / 2 + 5)); p.Set("bw2", Math.Max(Math.Floor(m.B / 10) * 10, C5(2 * s.Half(new P3(0, 0, 1)) + 2 * (p.D("kf") + 5)))); p.Set("ribM", true); p["tr"] = Plate(Math.Max(8, c.S == Shape.Q ? c.Wall : c.Tf * 0.8)); p.Set("kfr", Detailing.DefaultLeg(p.D("tr"), m.Tw)); break;
+                    d = F(Math.Min(h < 140 ? 16 : 20, FitDia(m))); p["bolt"] = "M" + d; p["tp"] = Plate(h < 140 ? 15 : 20); p.Set("kf", Detailing.DefaultLeg(p.D("tp"), c.Thin)); p.Set("g", Gauge(m, d)); p.Set("e1", C5(1.5 * Detailing.D0(d))); p.Set("ay", 2 * C5(s.Half(new P3(0, 1, 0)) + p.D("kf") + AnchorSizes.All[d].D2 / 2 + 5)); p.Set("bw2", Math.Max(Math.Floor(m.B / 10) * 10, C5(2 * s.Half(new P3(0, 0, 1)) + 2 * (p.D("kf") + 5)))); p.Set("ribM", true); p["tr"] = Plate(Math.Max(8, c.S == Shape.Q ? c.Wall : c.Tf * 0.8)); p.Set("kfr", Detailing.DefaultLeg(p.D("tr"), m.Tw)); break;
                 case "Q1":
                     p.Set("kf", Detailing.DefaultLeg(c.Thin, wall)); p.Set("gus", false); p.Set("ovm", x.Flat(s) && s.Half(new P3(0, 0, 1)) + Math.Abs(s.B.P.Z) + p.D("kf") > x.FlatHi(s) + 0.5 ? 0 : 10); p["tg"] = Plate(Math.Max(5, Math.Min(10, c.Thin))); p.Set("kfr", Detailing.DefaultLeg(p.D("tg"), Math.Min(c.Thin, wall))); p.Set("hg", Math.Max(60, Math.Ceiling(0.9 * c.D / 10) * 10)); break;
                 case "Q2":
                     {
                         var (v, n) = Math.Abs(j.Up.Y) > Math.Abs(j.Up.Z) ? (new P3(0, 1, 0), new P3(0, 0, 1)) : (new P3(0, 0, 1), new P3(0, 1, 0)); double room = 2 * Math.Min(s.Half(v), Math.Abs(v.Z) > 0.5 ? x.FlatHi(s) - Math.Abs(s.B.P.Z) : 1e9); d = c.D <= 80 ? 12 : c.D <= 160 ? 16 : 20;
-                        foreach (var dia in Dias.Where(z => z <= d)) { d = dia; double z0 = Detailing.D0(dia); if (room >= 3 * z0 + 3 * z0) break; } double d0 = Detailing.D0(d); Bolt(d, 99); p.Set("e1", C5(1.5 * d0)); p.Set("e2", C5(1.5 * d0)); p.Set("p1", C5(room - 3 * d0 >= 3 * d0 ? 3 * d0 : 2.4 * d0));
+                        foreach (var dia in Try(Dias.Where(z => z <= d)).ToList()) { d = dia; double z0 = Detailing.D0(dia); if (room >= 3 * z0 + 3 * z0) break; } double d0 = Detailing.D0(d); Bolt(d, 99); p.Set("e1", C5(1.5 * d0)); p.Set("e2", C5(1.5 * d0)); p.Set("p1", C5(room - 3 * d0 >= 3 * d0 ? 3 * d0 : 2.4 * d0));
                         int rows = Math.Max(1, Math.Min(4, (int)Math.Floor((room - 2 * p.D("e1")) / p.D("p1") + 1e-6) + 1)); p.Set("rows", rows); if (rows == 1) p.Set("e1", Math.Max(p.D("e1"), Math.Floor(Math.Min(room, 5 * d0) / 10) * 5));
                         p["tp"] = Plate(d <= 12 ? 8 : d <= 16 ? 10 : 12); p["tt2"] = p.S("tp"); p["tc2"] = p.S("tp"); p.Set("kf", Detailing.DefaultLeg(p.D("tc2"), c.Wall)); p.Set("kfr", Detailing.DefaultLeg(p.D("tp"), Math.Min(wall, 99))); p.Set("ov", p.D("kf") + 3); p.Set("gap", Math.Max(10, p.D("kfr") + 4));
                         double most = x.Flat(s) ? 0 : x.Xf(s) + 10 - x.Xw(s); p.Set("lc", C5(Math.Max(most, 2 * p.D("gap") + 2 * p.D("e2")))); break;
                     }
                 case "Q3": case "Q4":
                     {
-                        var side = new P3(0, 1, 0); double along = code == "Q3" ? 2 * (s.Half(new P3(0, 0, 1)) - (c.S == Shape.Q ? c.Cr : c.Tf + c.R)) : 1e9, main = code == "Q3" ? 2 * x.FlatHi(s) - 2 * Math.Abs(s.B.P.Z) : 2 * (j.Fx - (m.S == Shape.Q ? m.Cr : 1)) - 12; d = c.D <= 60 ? 10 : c.D <= 120 ? 12 : 16; double d0 = Detailing.D0(d);
+                        var side = new P3(0, 1, 0); double along = code == "Q3" ? 2 * (s.Half(new P3(0, 0, 1)) - (c.S == Shape.Q ? c.Cr : c.Tf + c.R)) : 1e9, main = code == "Q3" ? 2 * x.FlatHi(s) - 2 * Math.Abs(s.B.P.Z) : 2 * (j.Fx - (m.S == Shape.Q ? m.Cr : 1)) - 12; d = F(c.D <= 60 ? 10 : c.D <= 120 ? 12 : 16); double d0 = Detailing.D0(d);
                         Bolt(d, 99); p.Set("e1", C5(1.5 * d0)); p.Set("p1", C5(2.4 * d0)); int n = main >= 2 * p.D("e1") + p.D("p1") && along >= p.D("p1") + 2 * JBuilder.Nut(d) ? 2 : 1; p.Set("nb", n); if (n == 1) p.Set("e1", Math.Max(p.D("e1"), Math.Min(30, Math.Floor(main / 2 / 5) * 5)));
-                        double hs = code == "Q4" ? 2 * s.Half(new P3(0, 0, 1)) : 1e9; string ang = d <= 10 ? "L60x6" : d <= 12 ? "L70x7" : "L90x9"; var a = AngleDims.Parse(ang); double lo = a.T + a.R + JBuilder.Nut(d); p["angle"] = a.Name; p.Set("gap", 5); double w = Math.Max(C5(0.55 * a.A), Math.Ceiling(lo)); if (code == "Q3") w = Math.Max(w, C5(5 + 1.5 * d0)); p.Set("wb", w); p.Set("kf", code == "Q4" ? Detailing.DefaultLeg(c.Thin, wall) : Detailing.DefaultLeg(a.T, wall)); p.Set("blt", false); break;
+                        double hs = code == "Q4" ? 2 * s.Half(new P3(0, 0, 1)) : 1e9; string ang = d <= 10 ? "L60x6" : d <= 12 ? "L70x7" : "L90x9"; ang = angle ?? ang; var a = AngleDims.Parse(ang); double lo = a.T + a.R + JBuilder.Nut(d); p["angle"] = a.Name; p.Set("gap", 5); double w = Math.Max(C5(0.55 * a.A), Math.Ceiling(lo)); if (code == "Q3") w = Math.Max(w, C5(5 + 1.5 * d0)); p.Set("wb", w); p.Set("kf", code == "Q4" ? Detailing.DefaultLeg(c.Thin, wall) : Detailing.DefaultLeg(a.T, wall)); p.Set("blt", false); break;
                     }
                 case "Q5": p.Set("kf", Detailing.DefaultLeg(c.Wall)); break;
                 case "Q6":
                     {
-                        bool fl = m.S != Shape.Q && !j.MWeb; d = c.D <= 80 ? 12 : c.D <= 160 ? 16 : 20; if (fl) d = Math.Min(d, FitDia(m)); double d0 = Detailing.D0(d); Bolt(d, 99); p["tp"] = Plate(d <= 12 ? 8 : d <= 16 ? 10 : 15); p.Set("kf", Detailing.DefaultLeg(p.D("tp"), c.Thin)); double hy = s.Half(new P3(0, 1, 0)), hz = s.Half(new P3(0, 0, 1)); p.Set("e1", C5(1.5 * d0)); p.Set("ay", 2 * C5(hy + p.D("kf") + AnchorSizes.All[d].D2 / 2 + 4));
+                        bool fl = m.S != Shape.Q && !j.MWeb; d = c.D <= 80 ? 12 : c.D <= 160 ? 16 : 20; if (fl) d = Math.Min(d, FitDia(m)); d = F(d); double d0 = Detailing.D0(d); Bolt(d, 99); p["tp"] = Plate(d <= 12 ? 8 : d <= 16 ? 10 : 15); p.Set("kf", Detailing.DefaultLeg(p.D("tp"), c.Thin)); double hy = s.Half(new P3(0, 1, 0)), hz = s.Half(new P3(0, 0, 1)); p.Set("e1", C5(1.5 * d0)); p.Set("ay", 2 * C5(hy + p.D("kf") + AnchorSizes.All[d].D2 / 2 + 4));
                         double full = 2 * j.Fy; p.Set("nb", !fl && x.FlatHi(s) >= 1.5 * d0 + JBuilder.Nut(d) + 5 && full >= 140 ? 2 : 1); p.Set("g", fl ? Gauge(m, d) : C5(3 * d0)); double need = Math.Max(2 * hz + 2 * (p.D("kf") + 4), (fl && m.S == Shape.U ? 0 : p.I("nb") > 1 || fl ? p.D("g") : 0) + 3 * d0); p.Set("bw2", C5(need)); break;
                     }
                 case "Q7":
                     {
-                        double room = 2 * (s.Half(new P3(0, 1, 0)) - c.Tf - c.R), post = 2 * (m.S == Shape.Q ? j.Fx - m.Cr : j.Fx - m.Tf - m.R); d = c.H <= 100 ? 12 : 16; foreach (var dia in Dias.Where(z => z <= d)) { d = dia; if (room >= 2.2 * Detailing.D0(d) + 2 * JBuilder.Nut(d)) break; } double d0 = Detailing.D0(d); Bolt(d, 99);
+                        double room = 2 * (s.Half(new P3(0, 1, 0)) - c.Tf - c.R), post = 2 * (m.S == Shape.Q ? j.Fx - m.Cr : j.Fx - m.Tf - m.R); d = c.H <= 100 ? 12 : 16; foreach (var dia in Try(Dias.Where(z => z <= d)).ToList()) { d = dia; if (room >= 2.2 * Detailing.D0(d) + 2 * JBuilder.Nut(d)) break; } double d0 = Detailing.D0(d); Bolt(d, 99);
                         double nut = 2 * JBuilder.Nut(d); int r = room >= 2.2 * d0 + nut ? 2 : 1, n = post >= 2.4 * d0 + nut ? 2 : 1; p.Set("rows", r); p.Set("cols", n); p.Set("p1", Math.Max(C5(2.2 * d0), Math.Min(C5(4 * d0), Math.Floor((room - nut) / 5) * 5))); p.Set("p2", Math.Max(C5(2.4 * d0), Math.Min(C5(4 * d0), Math.Floor((post - nut) / 5) * 5))); p.Set("blt", true); p.Set("kf", Detailing.DefaultLeg(c.Thin, m.S == Shape.Q ? m.Wall : m.Tw)); break;
                     }
             }
@@ -267,7 +280,7 @@ namespace Ook.Steel.BeamBeam
                     if (code == "L2") { Pick("Cover plates", "tp", "Cover plate thickness", Thick, "tp"); L.Add(FieldDef.Size("Cover plates", "info_H", "Cover plate width", "b", null, "p1", "e1")); L.Add(FieldDef.Size("Cover plates", "info_W", "Cover plate length", "L", null, "p2", "e2", "eb")); Fld("Cover plates", "gap", "Gap between the beam ends", "g"); }
                     Size(); Fld("Bolts", "gm", m.S == Shape.U ? "Bolts from the web of the main beam" : "Gauge across the main flange", "p3"); Fld("Bolts", "gb", u ? "Bolts from the web of the secondary beam" : "Gauge across the flange of the secondary beam", "p4");
                     if (code == "L2") { Count("Bolts", "rows", "Bolt rows in the web"); Count("Bolts", "cols", "Bolt columns on each side"); Fld("Bolts", "p1", "Pitch (vertical)", "p1"); Fld("Bolts", "p2", "Pitch (horizontal)", "p2"); Fld("Bolts", "e1", "Bolt to plate edge (vertical)", "e1"); Fld("Bolts", "e2", "Bolt to plate edge (horizontal)", "e2"); Fld("Bolts", "eb", "Bolt to beam end", "eb"); }
-                    Tick("Ribs", "ribM", "Ribs in the main beam"); Tick("Ribs", "ribS", "Ribs in the secondary beam"); Pick("Ribs", "tr", "Rib thickness", Thick, "tr"); break;
+                    Tick("Ribs", "ribM", "Ribs in the main beam"); if (code != "L2") Tick("Ribs", "ribS", "Ribs in the secondary beam"); /* L2: the cover plates are there */ Pick("Ribs", "tr", "Rib thickness", Thick, "tr"); break;
                 case "L4": case "L5": case "L6": PurlinRules.Fields(code, jd, dias, Thick, L); break;
                 case "N1": case "Q6":
                     Pick("Plate", "tp", "Plate thickness", Thick, "tp"); L.Add(FieldDef.Size("Plate", "info_L", "Plate length", "L", null, "e1", "ay")); Fld("Plate", "bw2", "Plate width", "W"); Size(); Fld("Bolts", "ay", "Bolt spacing along the main member", "p1"); if (code == "Q6" && (m.S == Shape.Q || j.MWeb)) Count("Bolts", "nb", "Bolts in a row");
@@ -287,6 +300,7 @@ namespace Ook.Steel.BeamBeam
             if (notch) Fld("Notches", "dnt", "Top notch depth", "dt"); if (low) Fld("Notches", "dnb", "Bottom notch depth", "db"); if (notch || low) Fld("Notches", "nl", "Beam clear of the main flange", "c");
             if (code != "G6") { Tick("Welds", "welds", "Build welds"); Fld("Welds", "kf", code == "Q2" ? "Weld leg, end cap" : code == "M2" ? "Weld leg, top plate" : code == "N1" || code == "Q6" || code == "Q1" ? "Weld leg, member" : code == "L4" ? "Weld leg, angle" : code == "L5" ? "Weld leg, plates" : code == "L6" ? "Weld leg, member" : code[0] == 'L' ? "Weld leg, ribs" : code == "M4" ? "Weld leg, stub and end plates" : "Weld leg", "kf1"); string second = code == "Q2" ? "Weld leg, plates" : code == "G7" || code == "M2" ? "Weld leg, seat" : code == "N1" || Purlin(code) && m.Open ? "Weld leg, ribs" : code == "Q1" ? "Weld leg, gusset" : null; if (code == "Q1" && L.All(f => f.Key != "gus")) second = null; if (second != null) Fld("Welds", "kfr", second, "kf2", code == "Q1" ? new[] { "gus" } : code == "N1" || Purlin(code) ? new[] { "ribM" } : new string[0]); Pick("Welds", "weldAt", "Weld type", new List<string> { "Shop", "Site" }, "", "welds"); }
             if (code == "Q4" || code == "Q7") foreach (var f in L) { bool weld = f.Group == "Welds"; if (code == "Q4" ? !weld && f.Key != "blt" && f.Group != "Members" : f.Kind != FieldKind.Info && f.Key != "blt") f.Needs = (f.Needs ?? new string[0]).Concat(new[] { weld ? "!blt" : "blt" }).ToArray(); }
+            var usual = Usual(code, jd); foreach (var f in L.Where(f => (f.Kind == FieldKind.Number || f.Kind == FieldKind.Choice) && f.Inner == null && f.Follow == null && f.Key != "bolt" && f.Key != "run" && f.Key != "side")) { string k = f.Key; f.Follow = v => usual(v) is ParamSet w && w.ContainsKey(k) ? w.S(k) : null; }
             return L;
         }
 

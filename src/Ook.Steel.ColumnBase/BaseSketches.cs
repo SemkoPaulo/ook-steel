@@ -25,7 +25,7 @@ namespace Ook.Steel.ColumnBase
             // now: the choices in the window (one angle or two, its side, the number of anchors, the shape of the plate); the sizes stay the usual ones
             b = b ?? Typical(code); bool one = code == "V3" && now?.B("one") == true; string face = now?.S("face"); if (code == "V4" || code == "V6" || one) { if (string.IsNullOrEmpty(face)) face = b.Side0 ?? b.Sides[0]; face = b.Plan().Nearest(face); b = b.Facing(face); } else face = null;
             var p = BaseRules.Defaults(code, b, one); if (face != null) p["face"] = face; if (now != null) foreach (var k in new[] { "n8", "nk", "psh" }) if (p.ContainsKey(k) && now.ContainsKey(k)) p[k] = now[k];
-            if (now != null) for (int i = 0; i < 3; i++) foreach (var f in BaseRules.Fields(code, b).Where(f => f.Follow != null && new[] { "ax", "ex", "tr" }.Contains(f.Key))) if (f.Follow(p) is string v) p[f.Key] = v;
+            if (now != null) for (int i = 0; i < 3; i++) foreach (var f in BaseRules.Fields(code, b).Where(f => f.Follow != null)) if (f.Follow(p) is string v) p[f.Key] = v;
             var x = BaseRules.Of(code, b, p); var l = x.Make(); var fields = BaseRules.Fields(code, b);
             var syms = fields.Where(f => f.Sym != "" && f.Applies(fields, p)).GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.First().Sym);
             return new List<(string, Sketch)> { ("Top", new Draw { Code = code, B = b, P = p, X = x, L = l, Syms = syms }.Plan()), ("Side", new Draw { Code = code, B = b, P = p, X = x, L = l, Syms = syms }.Side()) };

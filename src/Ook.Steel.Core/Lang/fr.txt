@@ -2602,3 +2602,7 @@ Cap plate shape => Forme de la platine de tête
 Round => Ronde
 Octagonal => Octogonale
 Square => Carrée
+Ribs and upright plates inside the base plate by => Raidisseurs et plaques verticales à l'intérieur de la platine de
+Beam end clear of the stiffener weld => Extrémité de la poutre à la soudure du raidisseur
+Seat beyond its rib and weld => Débord du siège au-delà du raidisseur et de sa soudure
+End cap beyond the tongue plate and its weld, room => Platine au-delà de la languette et de sa soudure, place

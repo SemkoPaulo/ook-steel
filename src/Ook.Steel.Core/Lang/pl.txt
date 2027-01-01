@@ -2602,3 +2602,7 @@ Cap plate shape => Kształt blachy głowicy
 Round => Okrągła
 Octagonal => Ośmiokątna
 Square => Kwadratowa
+Ribs and upright plates inside the base plate by => Żebra i blachy pionowe w obrębie blachy podstawy o
+Beam end clear of the stiffener weld => Od końca belki do spoiny żebra
+Seat beyond its rib and weld => Wystawanie stolika poza żebro i spoinę
+End cap beyond the tongue plate and its weld, room => Zaślepka poza blachą i jej spoiną, zapas

@@ -862,3 +862,12 @@ NOT run: v128 in Revit 2022 with a model (only BreakLineFix), 2023–2026; panel
 - `JointCards.Variant` builds the name of the picture: type, `.two`, `.skew` / `.turn` (angle in plan), `.up` / `.down` (slope). Types that take such beams are listed once, in `JointRules.Slanting` (G1, G4, G8), and every one of them has all pictures. Members that lie on each other use `.slope` (the lower one is a rafter).
 - Check after a change of cards or of the slope rules: `JointCheck cards out.html`. It draws every picture and compares the chosen one with the real angles of all test joints; it also tells which beam to column types have one picture only.
 - `BeamBeamTest` writes the card of every joint into the log.
+
+## Engineering review of bases and beam to beam (Pavel 1 Jan 2027, 19:27)
+
+- `BaseCheck hand` and `JointCheck hand` change every field by hand on many sections, as the window does, and look for clashes without an error and for values that are not kept. Run both after any change of fields, sizes or checks; result must be 0 faults (one known: B7 on a small round tube, welds of thick ribs touch). `BaseCheck follow B4 HEB200` prints what every anchor takes along.
+- Usual sizes follow the choices (`Usual` in BaseRules and JointRules, through `FieldDef.Follow`): a typed anchor, kind of anchor, number of rows, bolt, angle, plate or rib thickness gives the spacing, edges, depth, grout and gauge that belong to it. Before, the other fields kept the sizes of the old anchor and moved only as far as the checks forced them. Values typed by hand are never changed.
+- New errors instead of silent clashes: ribs, traverses and uprights inside the base plate (moved plate), square washers measured with their corner also at I, U and square sections, G3 beam end at the weld of the stiffener, seat narrower than its rib (G7, M2), Q2 tongue thicker than the cap allows, Q6 plate narrower than the member. Ribs of B5 and traverses of B6 run to the edge of a plate that was moved.
+- L2 has no ribs in the upper beams: they stood in the cover plates.
+- SCI P358: gap 20 for beams deeper than 610; end plate 12 mm and gauge 140 from a depth of 533.
+- B types for posts also offer wedge anchors and M12; the usual kind is still cast in.

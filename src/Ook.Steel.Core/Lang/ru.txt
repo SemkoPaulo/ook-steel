@@ -2614,3 +2614,7 @@ Cap plate shape => Форма верхней плиты
 Round => Круглая
 Octagonal => Восьмиугольная
 Square => Квадратная
+Ribs and upright plates inside the base plate by => Рёбра и вертикальные пластины в пределах плиты на
+Beam end clear of the stiffener weld => От торца балки до шва ребра
+Seat beyond its rib and weld => Выступ столика за ребро и его шов
+End cap beyond the tongue plate and its weld, room => Заглушка за язычком и его швом, запас

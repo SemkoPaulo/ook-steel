@@ -42,19 +42,20 @@ namespace Ook.Steel.BeamBeam
         /// <summary>A light beam that a purlin usually is: it gets no ribs by default (Pavel 2026-12-31).</summary>
         public static bool Light(Joint j) => Math.Abs(j.Up.Z) < 0.9994 || j.S.C.H <= 240.5 && j.S.C.H <= 0.67 * j.M.C.H;
 
-        public static void Sizes(string code, Joint j, ParamSet p, Func<string, List<string>> thick)
+        public static void Sizes(string code, Joint j, ParamSet p, Func<string, List<string>> thick, int typed = 0, string angle = null)
         {
+            var Dias = typed > 0 ? new[] { typed } : PurlinRules.Dias;
             Sec m = j.M.C, c = j.S.C; var x = new JBuilder(code, j, p); double hv = 2 * j.S.Half(new P3(0, 0, 1)), hy = j.S.Half(new P3(0, 1, 0)), fl = JBuilder.Flange(c), lift = Math.Max(0, x.Lift), wall = m.S == Shape.Q ? m.Wall : m.TfTip; bool two = j.S2 != null; var T = thick(null); string Plate(double t) => T.FirstOrDefault(v => int.Parse(v) >= t - 1e-6) ?? "40";
-            p["side"] = j.Up.Y > 0.03 ? "Left" : "Right"; p.Set("gap", 10); p.Set("ribM", false); p["tr"] = Plate(Math.Max(8, m.Open ? m.Tw : 8)); p.Set("kfr", Detailing.DefaultLeg(p.D("tr"), m.Open ? m.Tw : 8)); int big = hv <= 100.5 ? 12 : hv <= 220 ? 16 : 20;
+            p["side"] = j.Up.Y > 0.03 ? "Left" : "Right"; p.Set("gap", 10); p.Set("ribM", false); p["tr"] = Plate(Math.Max(8, m.Open ? m.Tw : 8)); p.Set("kfr", Detailing.DefaultLeg(p.D("tr"), m.Open ? m.Tw : 8)); int big = typed > 0 ? typed : hv <= 100.5 ? 12 : hv <= 220 ? 16 : 20;
             if (code == "L4")
             {
-                double want = hv <= 85 ? 60 : hv <= 105 ? 70 : hv <= 145 ? 80 : hv <= 225 ? 100 : hv <= 305 ? 120 : 150, most = lift + hv; bool found = false; var angles = AngleFamily.Equal.Where(a => a.A >= 50 && a.A <= 150 && a.A <= most + 0.05).OrderBy(a => a.A < want ? 1 : 0).ThenBy(a => a.A < want ? -a.A : a.A).ThenBy(a => a.T).ToList();
+                double want = hv <= 85 ? 60 : hv <= 105 ? 70 : hv <= 145 ? 80 : hv <= 225 ? 100 : hv <= 305 ? 120 : 150, most = lift + hv; bool found = false; var angles = AngleFamily.Equal.Where(a => a.A >= 50 && a.A <= 150 && a.A <= most + 0.05).OrderBy(a => a.A < want ? 1 : 0).ThenBy(a => a.A < want ? -a.A : a.A).ThenBy(a => a.T).ToList(); if (angle != null) angles = AngleFamily.Equal.Where(a => a.Name == angle).ToList();
                 foreach (var (rows, nb) in two ? new[] { (2, 1), (1, 2), (1, 1) } : new[] { (1, 2), (1, 1) })
                 {
                     foreach (var d in Dias.Where(v => v <= big))
                     {
                         double d0 = Detailing.D0(d), nut = JBuilder.Nut(d), e = C5(1.5 * d0), p2 = C5(2.4 * d0), p1 = C5(3 * d0), half = two ? 5 + e + (nb - 1) * p1 + e : (nb - 1) * p1 / 2 + e; if (half > x.FlatX && nb > 1) { p1 = C5(2.4 * d0); half = two ? 5 + 2 * e + p1 : p1 / 2 + e; } if (half > x.FlatX) continue;
-                        foreach (var a in angles.Where(v => v.T >= (d <= 10 ? 5 : d <= 12 ? 7 : d <= 16 ? 9 : 10) && v.T <= 15))
+                        foreach (var a in angles.Where(v => angle != null || v.T >= (d <= 10 ? 5 : d <= 12 ? 7 : d <= 16 ? 9 : 10) && v.T <= 15))
                         {
                             double lo = Math.Ceiling(Math.Max(a.T + a.R + nut, lift + fl + nut)), hi = Math.Min(a.A - 1.3 * d0, lift + hv - fl - nut), w = rows > 1 ? C5(lo) : Math.Max(lo, Math.Min(C5(0.55 * a.A), Math.Floor(hi))); if (w + (rows - 1) * p2 > hi + 0.01) continue;
                             p["bolt"] = "M" + d; p["angle"] = a.Name; p.Set("wb", w); p.Set("p2", p2); p.Set("p1", p1); p.Set("e1", e); p.Set("eb", e); p.Set("nb", nb); p.Set("rows", rows); p.Set("kf", Detailing.DefaultLeg(a.T, wall)); found = true; break;
@@ -67,7 +68,7 @@ namespace Ook.Steel.BeamBeam
             }
             if (code == "L5")
             {
-                if (big < 16) big = 16; foreach (var d in Dias.Where(v => v <= big && v >= 12))
+                if (big < 16 && typed == 0) big = 16; foreach (var d in Dias.Where(v => v <= big && (v >= 12 || typed > 0)))
                 {
                     double d0 = Detailing.D0(d), nut = JBuilder.Nut(d), e = C5(1.5 * d0); p["bolt"] = "M" + d; p["tp"] = Plate(Math.Max(10, 0.6 * d)); p["tst"] = Plate(Math.Max(8, 0.8 * p.D("tp"))); p.Set("kf", Detailing.DefaultLeg(Math.Min(p.D("tp"), p.D("tst")), wall));
                     double lo = Math.Ceiling(Math.Max(lift + fl, p.D("kf") + 2) + nut), hi = lift + hv - fl - nut, span = hi - lo, p2 = Math.Max(C5(2.4 * d0), Math.Floor(Math.Min(Math.Min(C5(0.42 * hv), span), 14 * Math.Min(c.Tw, p.D("tp"))) / 5) * 5), clear = p.D("tst") + 2 * (nut + p.D("kf") + 3);

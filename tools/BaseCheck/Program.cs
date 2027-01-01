@@ -72,6 +72,35 @@ static class Program
     static int Main(string[] args)
     {
         string only = args.FirstOrDefault(a => BaseRules.Codes.Contains(a)), sec = args.FirstOrDefault(a => All.Any(s => s.Item1 == a)); bool verbose = args.Contains("-v"); int runs = 0, wrong = 0, notes = 0;
+        if (args.Contains("follow"))   // what a larger or smaller anchor takes along: BaseCheck follow B4 HEB200
+        {
+            var c = All.First(s => s.Item1 == sec).Item2; var d = new BaseData { C = c, Name = sec, Now = 0 }; var fields = BaseRules.Fields(only, d); var auto = new AutoSize(fields, v => BaseRules.Evaluate(only, d, v)); var all = new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number || f.Kind == FieldKind.Choice).Select(f => f.Key)); all.Remove("anc"); all.Remove("akind"); var p0 = BaseRules.Defaults(only, d);
+            foreach (var m in fields.First(f => f.Key == "anc").Options) foreach (var k in fields.First(f => f.Key == "akind").Options) { var v = new ParamSet(p0) { ["anc"] = m, ["akind"] = k }; var r = auto.Solve(new ParamSet(p0), v, all); Console.WriteLine($"{m} {k}: plate {r.D("bl")} x {r.D("bw")} x {r.S("tp")}, ax {r.S("ax")}, ay {r.S("ay")}, ex {r.S("ex")}, ey {r.S("ey")}, hef {r.S("hef")}, grout {r.S("gth")}  " + string.Join(" | ", BaseRules.Evaluate(only, d, r).Where(q => q.Level >= Severity.Warning).Select(q => q.Text))); }
+            return 0;
+        }
+        if (args.Contains("hand"))   // every field typed by hand on all sections, the way the window does it: BaseCheck hand [code] [section] [-v]
+        {
+            var say = new SortedDictionary<string, (int n, string first)>(); void Add(string key, string first) { say.TryGetValue(key, out var v); say[key] = (v.n + 1, v.first ?? first); }
+            foreach (var code in BaseRules.Codes.Where(c => only == null || c == only)) foreach (var (name, c) in All.Where((s, i) => sec == null ? i % 2 == 0 : s.Item1 == sec))
+            {
+                var d = new BaseData { C = c, Name = name, Now = 0 }; if (BaseRules.Refuse(code, d) != null) continue; var fields = BaseRules.Fields(code, d); var auto = new AutoSize(fields, v => BaseRules.Evaluate(code, d, v)); var all = new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number || f.Kind == FieldKind.Choice).Select(f => f.Key));
+                var p0 = BaseRules.Defaults(code, d); var b = auto.Tune(p0, all); int had = BaseRules.Evaluate(code, d, b).Count(k => k.Level == Severity.Error);
+                foreach (var f in fields.Where(f => f.Kind != FieldKind.Info && f.Inner == null && f.Applies(fields, b)))
+                {
+                    string now = b.S(f.Key); var vals = new List<string>(); if (f.Kind == FieldKind.Bool) vals.Add(b.B(f.Key) ? "0" : "1"); else if (f.Kind == FieldKind.Choice) { int i = f.Options.IndexOf(now); foreach (var t in new[] { i - 2, i - 1, i + 1, i + 2, f.Options.Count - 1 }) if (t >= 0 && t < f.Options.Count && t != i) vals.Add(f.Options[t]); }
+                    else if (f.Count) foreach (var t in new[] { -1, 1, 2 }) { if (b.I(f.Key) + t >= 1) vals.Add((b.I(f.Key) + t).ToString()); } else foreach (var t in new[] { -20.0, -5, 5, 20, 50 }) { double v = Math.Round(b.D(f.Key) + t); if (v >= 0 || f.Key.StartsWith("sh")) vals.Add(U.F(v)); }
+                    foreach (var t in vals.Distinct())
+                    {
+                        runs++; var v = new ParamSet(b) { [f.Key] = t }; var free = new HashSet<string>(all); free.Remove(f.Key); string id = $"{name}: {now}>{t}"; ParamSet r; List<Check> checks; List<string> bad;
+                        try { r = auto.Solve(new ParamSet(p0), v, free); checks = BaseRules.Evaluate(code, d, r); var x = BaseRules.Of(code, d, r); bad = Geometry(code, c, r, x, x.Make()); } catch (Exception ex) { wrong++; Add($"{code} {f.Key} THROWS {ex.GetType().Name}", id + " " + ex.Message); continue; }
+                        if (r.S(f.Key) != t && !(U.TryParse(r.S(f.Key), out var x1) && U.TryParse(t, out var x2) && Math.Abs(x1 - x2) < 0.01)) { wrong++; Add($"{code} {f.Key} NOT KEPT", id + " became " + r.S(f.Key)); }
+                        var err = checks.Where(k => k.Level == Severity.Error).ToList(); if (bad.Count > 0 && err.Count == 0) { wrong++; Add($"{code} {f.Key} SILENT CLASH " + System.Text.RegularExpressions.Regex.Replace(bad[0], "[0-9.]+", "#"), id + ": " + string.Join("; ", bad.Take(3))); }
+                        if (err.Count > had) { notes++; if (verbose) Add($"{code} {f.Key} refused: " + System.Text.RegularExpressions.Regex.Replace(err[0].Text, "-?[0-9.]+", "#"), id + ": " + err[0].Text); }
+                    }
+                }
+            }
+            foreach (var q in say) Console.WriteLine($"{q.Value.n} x {q.Key}   e.g. {q.Value.first}"); Console.WriteLine($"hand: {runs} changes, {wrong} faults, {notes} refused with a reason"); return wrong;
+        }
         foreach (var code in BaseRules.Codes.Where(c => only == null || c == only)) foreach (var (name, c) in All.Where(s => sec == null || s.Item1 == sec))
         {
             var b = new BaseData { C = c, Name = name, Now = 0 }; string no = BaseRules.Refuse(code, b); if (no != null) { if (verbose) Console.WriteLine($"{code} {name}: - {no}"); continue; }
