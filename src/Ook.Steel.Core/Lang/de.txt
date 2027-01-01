@@ -822,6 +822,8 @@ Revit did not accept the views. => Revit hat die Ansichten nicht angenommen.
 Replace with another… => Durch anderen ersetzen…
 Replace with: => Ersetzen durch:
 Replace connection => Anschluss ersetzen
+Hide the cutting voids in all views => Schneidende Abzugskörper in allen Ansichten ausblenden
+A view filter in all views and view templates of the model. The steel stays cut. Unticked: the voids can be seen and picked again. => Ein Ansichtsfilter in allen Ansichten und Ansichtsvorlagen des Modells. Der Stahl bleibt geschnitten. Ohne Häkchen sind die Abzugskörper wieder sichtbar und wählbar.
 Apply to all the same connections in the model => Auf alle gleichen Anschlüsse im Modell anwenden
 The same = same subtype, same column and beam types, same sizes of the connection. Where the checks fail, the old connection stays. => Gleich = gleicher Untertyp, gleiche Stützen- und Trägertypen, gleiche Anschlussmaße. Wo Prüfungen scheitern, bleibt der alte Anschluss.
 seconds => s

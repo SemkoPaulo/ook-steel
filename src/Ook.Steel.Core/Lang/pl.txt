@@ -822,6 +822,8 @@ Revit did not accept the views. => Revit nie przyjął widoków.
 Replace with another… => Zamień na inny…
 Replace with: => Zamień na:
 Replace connection => Zamień połączenie
+Hide the cutting voids in all views => Ukryj puste bryły wycinające we wszystkich widokach
+A view filter in all views and view templates of the model. The steel stays cut. Unticked: the voids can be seen and picked again. => Filtr widoku we wszystkich widokach i szablonach widoków modelu. Stal pozostaje przycięta. Bez zaznaczenia bryły są znów widoczne i można je wybrać.
 Apply to all the same connections in the model => Zastosuj do wszystkich takich samych połączeń w modelu
 The same = same subtype, same column and beam types, same sizes of the connection. Where the checks fail, the old connection stays. => Takie same = ten sam podtyp, te same typy słupa i belki, te same wymiary. Gdzie kontrole nie przechodzą, zostaje stare połączenie.
 seconds => s

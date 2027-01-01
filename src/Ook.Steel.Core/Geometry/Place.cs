@@ -201,7 +201,7 @@ namespace Ook.Steel.Core.Geometry
                 foreach (var so in GeoUtil.Solids(member)) foreach (Edge e in so.Edges) foreach (var q in e.Tessellate())
                 { pts++; if (!half || (q - p).DotProduct(dir) > Core.U.Ft(1)) left = Math.Max(left, Core.U.Mm((q - p).DotProduct(n))); }
                 Log.Write($"Plane cut of {Ids.Value(member.Id)} with {sym.FamilyName}: {Core.U.F(left)} mm left beyond the plane" + (sized ? $", void {Core.U.F(part.a1 - part.a0)} x {Core.U.F(part.b1 - part.b0)} x {Core.U.F(part.h)}" : ""));
-                if (pts > 0 && left < 0.5) { WorkPlanes.Add(fi.Id); HideFromCursor(doc, fi); return true; }
+                if (pts > 0 && left < 0.5) { WorkPlanes.Add(fi.Id); return true; }
                 why = "the member was not cut";
             }
             catch (Exception ex) { why = ex.Message; }
@@ -238,7 +238,7 @@ namespace Ook.Steel.Core.Geometry
                 if (T.BasisZ.DotProduct(n) < 0.999 || T.BasisX.DotProduct(dir) < 0.999 || T.Origin.DistanceTo(o) > Core.U.Ft(0.5)) throw new OokException($"cutter turned wrong: Z={T.BasisZ} X={T.BasisX}");
                 InstanceVoidCutUtils.AddInstanceVoidCut(doc, plate, fi); doc.Regenerate();
                 double gone = before - Volume(); Log.Write($"Slot in {Ids.Value(plate.Id)}: {Core.U.F(len)} x {Core.U.F(h)}, void {Core.U.F(L)} x {Core.U.F(b1 - b0 + 2 * e)} x {Core.U.F(H)}, {gone:0} mm³ gone");
-                if (gone > 0.5 * L * H) { WorkPlanes.Add(fi.Id); HideFromCursor(doc, fi); return true; }
+                if (gone > 0.5 * L * H) { WorkPlanes.Add(fi.Id); return true; }
                 why = "the plate was not cut";
             }
             catch (Exception ex) { why = ex.Message; }
@@ -252,17 +252,6 @@ namespace Ook.Steel.Core.Geometry
         {
             while (WorkPlanes.Count > keep) { var id = WorkPlanes[WorkPlanes.Count - 1]; WorkPlanes.RemoveAt(WorkPlanes.Count - 1); if (doc.GetElement(id) != null) doc.Delete(id); }
             doc.Regenerate();
-        }
-
-        /// <summary>The cursor finds a void also where its detail level does not show it (Pavel 2026-12-24): in the open views it is hidden. It cuts all the same.</summary>
-        static void HideFromCursor(Document doc, FamilyInstance fi)
-        {
-            try
-            {
-                foreach (var ui in new Autodesk.Revit.UI.UIDocument(doc).GetOpenUIViews())
-                    if (doc.GetElement(ui.ViewId) is View v && !v.IsTemplate && fi.CanBeHidden(v)) v.HideElements(new List<ElementId> { fi.Id });
-            }
-            catch (Exception ex) { Log.Write("Cutter not hidden: " + ex.Message); }
         }
 
         public static bool DiagPlateCuts = false; // true: log PLATECUT corner map once (diagnostic)

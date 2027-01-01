@@ -798,6 +798,7 @@ namespace Ook.Steel.Core
                 }
                 if (byHand?.Any != true) HandEdits.PutBack(doc, result);
                 using (Prof.Step("detail levels")) Families.DetailLevels.Update(doc); // families loaded by an older build: bolts at Medium, no welds at Coarse
+                if (result.State.ContainsKey(WorkPlanesKey)) using (Prof.Step("voids hidden")) Families.CutterFilter.Update(doc);
                 using (Prof.Step("section colours")) if (!Quiet && AfterBuild != null)
                     foreach (Action<Document, ConnectionRecord> h in AfterBuild.GetInvocationList())
                     {
@@ -846,7 +847,8 @@ namespace Ook.Steel.Core
                 Code = Registry.Code(type.Kind),
                 List = Templates.Of(doc, type.Kind),
                 Defaults = () => new ParamSet(def ?? (def = AutoSize.Defaults(type, doc, ctx))),
-                Save = t => { using (var tr = new Transaction(doc, "Ook: template " + t.Name)) { tr.Start(); Templates.Save(doc, t); tr.Commit(); } }
+                Save = t => { using (var tr = new Transaction(doc, "Ook: template " + t.Name)) { tr.Start(); Templates.Save(doc, t); tr.Commit(); } },
+                HideVoids = Families.CutterFilter.IsOn(doc), SetHideVoids = on => { try { Families.CutterFilter.Set(doc, on); } catch (Exception ex) { Log.Write("Cutter filter: " + ex); } }
             };
         }
 

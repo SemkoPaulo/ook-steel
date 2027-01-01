@@ -822,6 +822,8 @@ Revit did not accept the views. => Revit n'a pas accepté les vues.
 Replace with another… => Remplacer par un autre…
 Replace with: => Remplacer par :
 Replace connection => Remplacer l'assemblage
+Hide the cutting voids in all views => Masquer les vides de découpe dans toutes les vues
+A view filter in all views and view templates of the model. The steel stays cut. Unticked: the voids can be seen and picked again. => Un filtre de vue dans toutes les vues et tous les gabarits de vue du modèle. L'acier reste découpé. Décoché : les vides sont de nouveau visibles et sélectionnables.
 Apply to all the same connections in the model => Appliquer à tous les assemblages identiques du modèle
 The same = same subtype, same column and beam types, same sizes of the connection. Where the checks fail, the old connection stays. => Identiques = même sous-type, mêmes types de poteau et de poutre, mêmes dimensions. Si les vérifications échouent, l'ancien assemblage reste.
 seconds => s

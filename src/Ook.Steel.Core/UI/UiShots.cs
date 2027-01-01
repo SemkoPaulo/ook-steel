@@ -43,13 +43,13 @@ namespace Ook.Steel.Core.UI
                     if (n == 1) // the second beam of several at one column
                     {
                         Shot(new SubtypeWindow("Beam to Column", types, reasons, null, t => ctxs.TryGetValue(t, out var cx) ? cx : null, null, type.Kind), folder, "each-subtypes");
-                        var h = new TemplateHost { Kind = type.Kind, Code = Registry.Code(type.Kind), Defaults = () => AutoSize.Defaults(type, doc, ctx), Step = Lang.T("Beam") + " 2 / 3", OkText = Lang.T("Next beam") };
+                        var h = new TemplateHost { Kind = type.Kind, Code = Registry.Code(type.Kind), Defaults = () => AutoSize.Defaults(type, doc, ctx), Step = Lang.T("Beam") + " 2 / 3", OkText = Lang.T("Next beam"), HideVoids = true };
                         Shot(new ParamWindow(type, type.Fields(doc, ctx), h.Defaults(), v => type.Evaluate(ctx, v), false, h, ctx: ctx, back: true), folder, "each-params");
                     }
 
                     if (fields0().FirstOrDefault(f => f.Key == "info_W" && f.Inner != null) != null)
                     {
-                        var h2 = new TemplateHost { Kind = type.Kind, Code = Registry.Code(type.Kind), Defaults = () => AutoSize.Defaults(type, doc, ctx) };
+                        var h2 = new TemplateHost { Kind = type.Kind, Code = Registry.Code(type.Kind), Defaults = () => AutoSize.Defaults(type, doc, ctx), HideVoids = true };
                         ParamWindow W() => new ParamWindow(type, type.Fields(doc, ctx), h2.Defaults(), v => type.Evaluate(ctx, v), false, h2, ctx: ctx);
                         var was = Lang.Code; try { foreach (var code in new[] { "ru", "de" }) { Lang.Set(code); Shot(W(), folder, n + "-names-" + code); } } finally { Lang.Set(was); }   // plate numbers in translated labels
                         Shot(W(), folder, n + "-typing", w => Log.Write("UI typing: " + ((ParamWindow)w).Type("info_W", "1", false)));

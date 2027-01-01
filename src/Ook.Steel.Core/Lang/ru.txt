@@ -896,6 +896,8 @@ Revit did not accept the views. => Revit не принял эти виды.
 Replace with another… => Заменить на другой…
 Replace with: => Замена на:
 Replace connection => Заменить узел
+Hide the cutting voids in all views => Скрыть вырезы (пустотные элементы) на всех видах
+A view filter in all views and view templates of the model. The steel stays cut. Unticked: the voids can be seen and picked again. => Фильтр вида во всех видах и шаблонах видов модели. Сталь остаётся подрезанной. Без галочки вырезы снова видны и их можно выбрать.
 Apply to all the same connections in the model => Применить ко всем таким же узлам в модели
 The same = same subtype, same column and beam types, same sizes of the connection. Where the checks fail, the old connection stays. => Такие же = тот же подтип, те же типы колонны и балки, те же размеры узла. Где проверки не проходят, остаётся старый узел.
 seconds => с

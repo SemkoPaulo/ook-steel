@@ -14,6 +14,7 @@ Pavel 2026-12-26: the dimensions window is one of the most important parts of th
 
 8. A maximum or minimum is shown and enforced only where a check really stops the size, with its reason. The end of a search (steps, time) is not a limit: that end stays open (`≥ 350`).
 9. The model takes the number that the field shows. `Evaluate` never cuts a typed value silently.
+10. "Hide the cutting voids in all views" is no size: it belongs to the model, not to the connection or its template (`TemplateHost.HideVoids`, `CutterFilter`). It works with the main button, not with Cancel, and is never written to `Values`.
 
 ## Test: `UiFields`
 1 to 60 seconds per type, about 5 minutes for all (Revit does not answer meanwhile); run it in parts.

@@ -309,6 +309,8 @@ namespace Ook.Steel.Core.UI
         public string Step, OkText;                   // "Beam 2 of 3" before the title; text of the main button
         // "What can be done" (Remedy); null: not offered here
         public Func<Check, List<(IConnectionType type, string why)>> Others;   // types that pass where this one does not
+        /// <summary>The cutting voids are hidden in all views of the model (null: no tick); what the tick does when the connection is built.</summary>
+        public bool? HideVoids; public Action<bool> SetHideVoids;
         public Func<Check, double?> Deeper;           // beam depth from which on the check would pass
     }
 
@@ -349,7 +351,9 @@ namespace Ook.Steel.Core.UI
         ComboBox _tplBox;
         TextBlock _tplNote;
         bool _loading;
-        CheckBox _same;
+        CheckBox _same, _voids;
+        /// <summary>A choice for the model, not a size of the connection: it is taken over with the main button only.</summary>
+        void KeepVoids() { if (_voids != null && _voids.IsChecked != _host.HideVoids) _host.SetHideVoids?.Invoke(_voids.IsChecked == true); }
         /// <summary>"Apply to all the same connections" is ticked.</summary>
         public bool ApplyToSame => _same?.IsChecked == true;
         readonly AutoSize _size;
@@ -413,11 +417,11 @@ namespace Ook.Steel.Core.UI
                 buttons.Children.Add(rep);
             }
             _ok = new Button { Content = host?.OkText ?? (tplEdit ? Lang.T("Save and rebuild") : Lang.T(replacing ? "Replace connection" : edit ? "Rebuild" : "Create") + (places > 0 ? " (" + places + ")" : "")), Padding = new Thickness(18, 4, 18, 4), IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
-            _ok.Click += (s, e) => { if (_held) { _held = false; return; } Take(); if (Limit(null) || !_ok.IsEnabled) return; Read(); Values.Remove(Check.ForceKey); KeepSide(); Result = ParamResult.Ok; DialogResult = true; };
+            _ok.Click += (s, e) => { if (_held) { _held = false; return; } Take(); if (Limit(null) || !_ok.IsEnabled) return; Read(); Values.Remove(Check.ForceKey); KeepSide(); KeepVoids(); Result = ParamResult.Ok; DialogResult = true; };
             // only a norm is not met: the user decides (Pavel 2026-12-23); the connection keeps its red status
             _anyway = new Button { Content = Lang.T("Build anyway"), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 0), Visibility = Visibility.Collapsed,
                 ToolTip = Lang.T("Only norm requirements are not met. The connection is built and keeps the red status.") };
-            _anyway.Click += (s, e) => { if (_held) { _held = false; return; } Take(); if (Limit(null) || _anyway.Visibility != Visibility.Visible) return; Read(); Values.Set(Check.ForceKey, true); KeepSide(); Result = ParamResult.Ok; DialogResult = true; };
+            _anyway.Click += (s, e) => { if (_held) { _held = false; return; } Take(); if (Limit(null) || _anyway.Visibility != Visibility.Visible) return; Read(); Values.Set(Check.ForceKey, true); KeepSide(); KeepVoids(); Result = ParamResult.Ok; DialogResult = true; };
             var cancel = new Button { Content = Lang.T("Cancel"), Padding = new Thickness(12, 4, 12, 4), IsCancel = true };
             buttons.Children.Add(_anyway); buttons.Children.Add(_ok); buttons.Children.Add(cancel);
             root.Children.Add(buttons);
@@ -430,6 +434,13 @@ namespace Ook.Steel.Core.UI
                 _same = new CheckBox { Margin = new Thickness(0, 10, 0, 0), Content = Lang.T("Apply to all the same connections in the model") + ": +" + same + " (≈ " + time + ")",
                     ToolTip = Lang.T("The same = same subtype, same column and beam types, same sizes of the connection. Where the checks fail, the old connection stays.") };
                 DockPanel.SetDock(_same, Dock.Bottom); root.Children.Add(_same);
+            }
+
+            if (host?.HideVoids != null)
+            {
+                _voids = new CheckBox { IsChecked = host.HideVoids, Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Content = Lang.T("Hide the cutting voids in all views"),
+                    ToolTip = Lang.T("A view filter in all views and view templates of the model. The steel stays cut. Unticked: the voids can be seen and picked again.") };
+                DockPanel.SetDock(_voids, Dock.Bottom); root.Children.Add(_voids);
             }
 
             // detailing checks: a summary line and the list of errors and warnings; passed checks and notes on demand

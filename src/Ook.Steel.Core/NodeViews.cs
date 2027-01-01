@@ -822,6 +822,7 @@ namespace Ook.Steel.Core
                         t.Start(); res = Build(doc, src, w.Options);
                         if (t.Commit() != TransactionStatus.Committed) throw new OokException("Revit did not accept the views.");
                     }
+                    Families.CutterFilter.Update(doc);
                     string List(IEnumerable<ElementId> ids) => string.Join("\n", ids.Select(i => "• " + doc.GetElement(i).Name));
                     var msg = "";
                     if (res.Created.Count > 0) msg += Lang.T("Views created") + ":\n" + List(res.Created);
