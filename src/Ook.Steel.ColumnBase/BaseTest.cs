@@ -24,7 +24,7 @@ namespace Ook.Steel.ColumnBase
             string stop = Path.Combine(Path.GetDirectoryName(Log.PathName), "ook-stop.txt"); if (File.Exists(stop)) File.Delete(stop);
             var time = Stopwatch.StartNew(); bool quiet = Flow.Quiet; Flow.Quiet = true; int ok = 0, bad = 0, n = 0; var refused = new Dictionary<string, int>(); var shown = new HashSet<string>();
             void Say(string s) => Log.Write("BASETEST " + s); void Bad(string s) { bad++; Log.Write("BAD BaseTest " + s); }
-            Say(arg + " start"); var posts = arg.Contains("posts") || keep ? TestPost.Files(ui.Application, 100, 300) : null;   // "posts": only square tubes made for the test (few models have them as columns)
+            Say(arg + " start"); List<(double h, string file)> posts = null; if (arg.Contains("posts") || keep) using (new Unattended(ui)) posts = TestPost.Files(ui.Application, 100, 300);   // "posts": only square tubes made for the test (few models have them as columns)
             using (new Unattended(ui))
             using (var all = new TransactionGroup(doc, "Ook base test"))
                 try

@@ -84,7 +84,7 @@ namespace Ook.Steel.BeamBeam
             string stop = Path.Combine(Path.GetDirectoryName(Log.PathName), "ook-stop.txt"); if (File.Exists(stop)) File.Delete(stop);
             var time = Stopwatch.StartNew(); bool quiet = Flow.Quiet; Flow.Quiet = true; int ok = 0, bad = 0, n = 0; var done = new HashSet<string>();
             void Say(string s) => Log.Write("BEAMTEST " + s); void Bad(string s) { bad++; Log.Write("BAD BeamBeamTest " + s); }
-            Say(arg + " start"); var posts = arg.Contains("framed") ? new List<(double, string)>() : TestPost.Files(ui.Application, 60, 100);   // small posts: columns made for the test, or ("framed") beams drawn upright
+            Say(arg + " start"); var posts = new List<(double, string)>(); if (!arg.Contains("framed")) using (new Unattended(ui)) posts = TestPost.Files(ui.Application, 60, 100);   // small posts: columns made for the test, or ("framed") beams drawn upright
             using (new Unattended(ui))
             using (var all = new TransactionGroup(doc, "Ook beam to beam test"))
                 try
