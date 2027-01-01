@@ -175,12 +175,14 @@ namespace Ook.Steel.Core
             if (!(doc.GetElement(typeId) is DimensionType type)) typeId = DefaultType(doc);
             type = doc.GetElement(typeId) as DimensionType; if (type == null) { Log.Write("Dimensions: the project has no linear dimension type"); return; }
             double text = U.Mm(type.get_Parameter(BuiltInParameter.TEXT_SIZE)?.AsDouble() ?? U.Ft(2.5));
+            _digit = Digit(type); _step = Rounding(doc, type);
             // dimensions stand outside the crop: the crop of annotations would cut them off
             var crop = f.V.get_Parameter(BuiltInParameter.VIEWER_ANNOTATION_CROP_ACTIVE); if (crop != null && !crop.IsReadOnly) crop.Set(0);
 
             var bolts = parts.OfType<FamilyInstance>().Where(e => Probe.IsBolt(e) && !AnchorFamily.Is(e)).ToList();
             var chains = new List<Chain>(); int noRef = 0, hidden = 0;
             try { Bases(doc, f, members, parts, chains); } catch (Exception ex) { Log.Write("Dimensions of a base: " + ex); }   // first: of equal chains the first one counts
+            bool basePlan = parts.Any(e => AnchorFamily.Is(e) && GeoUtil.Parallel(((FamilyInstance)e).GetTransform().BasisZ, f.Look));
             foreach (var part in parts.OfType<FamilyInstance>().Where(p => Probe.IsPlate(p) || p.Location is LocationCurve && !Probe.IsBolt(p) && !Probe.IsWeld(p)))
             {
                 var faces = GeoUtil.PlanarFaces(part); if (faces.Count == 0) continue;
@@ -200,7 +202,7 @@ namespace Ook.Steel.Core
                         bool up = GeoUtil.Parallel(axis, f.Y); double T(XYZ p) => up ? f.Py(p) : f.Px(p);
                         var sides = faces.Where(q => q.Ref != null && GeoUtil.Parallel(q.Normal, axis)).Select(q => new Spot { At = T(q.Origin), Ref = q.Ref }).OrderBy(s => s.At).ToList();
                         if (sides.Count >= 2 && sides.Last().At - sides[0].At > U.Ft(1))
-                            chains.Add(new Chain { Spots = new List<Spot> { sides[0], sides.Last() }, Vertical = up, Rank = 0,
+                            chains.Add(new Chain { Spots = new List<Spot> { sides[0], sides.Last() }, Vertical = up, Rank = 0, High = basePlan ? !up : (bool?)null,
                                 Mid = up ? (mn[1] + mx[1]) / 2 - f.O.DotProduct(f.X) : (mn[2] + mx[2]) / 2 - f.O.DotProduct(f.Y) });
                     }
                     foreach (bool vertical in new[] { true, false })
@@ -306,7 +308,10 @@ namespace Ook.Steel.Core
                         var row = new List<Spot>(ends); if (grout != null && Ends(new List<Element> { grout }, a, i, j, round) is List<Spot> ge) row.AddRange(ge);
                         foreach (var b in seen)
                         {
-                            var p = ((LocationPoint)b.Location).Point; row.Add(new Spot { At = vertical ? f.Py(p) : f.Px(p), Ref = Centre(b, a), Across = vertical ? f.Px(p) : f.Py(p) });
+                            var p = ((LocationPoint)b.Location).Point;
+                            // from the side the line begins at the top of the anchor; the centre plane of the family would start it deep in the concrete
+                            if (side) { row.Add(new Spot { At = f.Px(p), Across = f.Py(p + z * (b.LookupParameter(AnchorFamily.Above)?.AsDouble() ?? 0)) }); continue; }
+                            row.Add(new Spot { At = vertical ? f.Py(p) : f.Px(p), Ref = Centre(b, a), Across = vertical ? f.Px(p) : f.Py(p) });
                         }
                         // the steel and the anchors come before the column where both are at one place
                         var faces = col == null ? null : Ends(new List<Element> { col }, a, i, j, tube); if (faces != null) row.AddRange(faces);
@@ -392,7 +397,7 @@ namespace Ook.Steel.Core
                     }
         }
 
-        static string Dir(XYZ d) { if (d.X < -1e-6 || Math.Abs(d.X) <= 1e-6 && (d.Y < -1e-6 || Math.Abs(d.Y) <= 1e-6 && d.Z < 0)) d = -d; return $"{Math.Round(d.X, 3)};{Math.Round(d.Y, 3)};{Math.Round(d.Z, 3)}"; }
+        static string Dir(XYZ d) { if (d.X < -1e-6 || Math.Abs(d.X) <= 1e-6 && (d.Y < -1e-6 || Math.Abs(d.Y) <= 1e-6 && d.Z < 0)) d = -d; double R(double v) => Math.Round(v, 3) + 0.0; return $"{R(d.X)};{R(d.Y)};{R(d.Z)}"; }   // + 0.0: from .NET Core on −0 is written "-0"
 
         /// <summary>The bolt goes through this part: a short piece of its axis inside the solid's extents, right beside the hole.</summary>
         static bool Goes(FamilyInstance b, XYZ axis, FamilyInstance part)
@@ -462,7 +467,22 @@ namespace Ook.Steel.Core
             return res;
         }
 
-        static double Width(double v, double text, Frame f) => (Math.Round(U.Mm(v)).ToString().Length * 0.75 + 0.8) * text * f.Paper;
+        /// <summary>Of the present dimension type: width of a digit as a part of the text height, and what its numbers are rounded to, mm.</summary>
+        static double _digit = 0.75, _step = 1;
+        static double Number(double v, double text, Frame f) => (_step > 0 ? Math.Round(U.Mm(v) / _step) * _step : U.Mm(v)).ToString("0.###").Length * _digit * text * f.Paper;
+        static double Width(double v, double text, Frame f) => Number(v, text, f) + 0.8 * text * f.Paper;
+        /// <summary>Digits of the font of the type: narrow drawing fonts take a fifth less than Arial.</summary>
+        static double Digit(DimensionType type)
+        {
+            try
+            {
+                string font = type.get_Parameter(BuiltInParameter.TEXT_FONT)?.AsString(); double scale = type.get_Parameter(BuiltInParameter.TEXT_WIDTH_SCALE)?.AsDouble() ?? 1; if (scale <= 0) scale = 1;
+                if (!string.IsNullOrEmpty(font) && new System.Windows.Media.Typeface(font).TryGetGlyphTypeface(out var g) && g.CapsHeight > 0.1 && g.CharacterToGlyphMap.TryGetValue('0', out var i))
+                    return Math.Max(0.4, Math.Min(1.2, g.AdvanceWidths[i] / g.CapsHeight * scale));
+            }
+            catch (Exception ex) { Log.Write("Font of the dimensions: " + ex.Message); }
+            return 0.75;
+        }
         /// <summary>What a number written beyond the end of its chain takes there.</summary>
         static double Room(double v, double text, Frame f) => Width(v, text, f) * 1.15;
         /// <summary>The number of the first or last segment is wider than it and is written beyond the end of the chain: not where a section mark of the
@@ -511,12 +531,28 @@ namespace Ook.Steel.Core
                 return;
             }
             var segs = d.Segments.Cast<DimensionSegment>().OrderBy(s => s.Origin.DotProduct(along)).ToList();
+            var above = new List<(DimensionSegment s, double at, double half)>();
             for (int i = 0; i < segs.Count; i++)
             {
                 double v = segs[i].Value ?? 0; if (Width(v) <= v || !segs[i].IsTextPositionAdjustable()) continue;
                 double w = v / 2 + Width(v) * 0.6;
-                segs[i].TextPosition += i == 0 && Beyond(f, c, v, false, text) ? -along * w : i == segs.Count - 1 && Beyond(f, c, v, true, text) ? along * w : outward * up;
+                if (i == 0 && Beyond(f, c, v, false, text)) segs[i].TextPosition -= along * w;
+                else if (i == segs.Count - 1 && Beyond(f, c, v, true, text)) segs[i].TextPosition += along * w;
+                else above.Add((segs[i], segs[i].Origin.DotProduct(along), Number(v, text, f) / 2 + 0.2 * text * f.Paper));
             }
+            // numbers side by side on the outer line are pushed apart until each has its place
+            var at = above.Select(x => x.at).ToArray();
+            for (int n = 0; n < 50; n++)
+            {
+                bool moved = false;
+                for (int i = 0; i + 1 < at.Length; i++)
+                {
+                    double lack = above[i].half + above[i + 1].half - (at[i + 1] - at[i]); if (lack <= U.Ft(0.1)) continue;
+                    at[i] -= lack / 2; at[i + 1] += lack / 2; moved = true;
+                }
+                if (!moved) break;
+            }
+            for (int i = 0; i < at.Length; i++) above[i].s.TextPosition += outward * up + along * (at[i] - above[i].at);
         }
     }
 }
