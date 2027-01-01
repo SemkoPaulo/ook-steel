@@ -47,8 +47,8 @@ namespace Ook.Steel.Core
         static void One(Document doc, ConnectionRecord rec, Dictionary<string, string> nodes, List<ConnectionRecord> made)
         {
             var own = rec.Parts.Where(id => !rec.Members.Contains(id)).Select(doc.GetElement).ToList(); var members = rec.Members.Select(doc.GetElement).ToList();
-            if (own.Count == 0 || own.Any(e => !(e is FamilyInstance || e is DirectShape)) || !own.Any(e => e is FamilyInstance) || members.Any(m => m == null)) return;
-            var left = new HashSet<ElementId>(rec.Copies.Where(id => doc.GetElement(id) is Element e && (e is FamilyInstance || e is DirectShape)));
+            if (own.Count == 0 || own.Any(e => !(e is FamilyInstance || Probe.IsGrout(e))) || !own.Any(e => e is FamilyInstance) || members.Any(m => m == null)) return;
+            var left = new HashSet<ElementId>(rec.Copies.Where(id => doc.GetElement(id) is Element e && (e is FamilyInstance || Probe.IsGrout(e))));
             // the part of which there are the fewest leads: every copy of it stands for one copy of the node
             var lead = own.Where(e => e is FamilyInstance).GroupBy(e => e.GetTypeId()).OrderBy(g => g.Count()).First().First(); var t0 = ((FamilyInstance)lead).GetTransform();
             var tried = 0;
@@ -80,11 +80,11 @@ namespace Ook.Steel.Core
 
         static ElementId Twin(Document doc, Element e, Transform x, IEnumerable<ElementId> among)
         {
-            if (e is DirectShape)   // grout: known by its middle
+            if (Probe.IsGrout(e))   // grout: known by its middle
             {
                 XYZ Mid(Element g) { var b = g.get_BoundingBox(null); return b == null ? null : (b.Min + b.Max) / 2; }
                 var goal = Mid(e); if (goal == null) return null; goal = x.OfPoint(goal);
-                return among.FirstOrDefault(id => doc.GetElement(id) is DirectShape g && Mid(g) is XYZ q && q.DistanceTo(goal) < U.Ft(5));
+                return among.FirstOrDefault(id => doc.GetElement(id) is Element g && Probe.IsGrout(g) && Mid(g) is XYZ q && q.DistanceTo(goal) < U.Ft(5));
             }
             var t = x.Multiply(((FamilyInstance)e).GetTransform());
             foreach (var id in among)

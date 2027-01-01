@@ -790,6 +790,7 @@ NOT run: v128 in Revit 2022 with a model (only BreakLineFix), 2023–2026; panel
   - Anchors on a circle: the plate length goes in steps of 0.05 mm; `AutoSize.Fit` takes the real share of a field in a size (0.924 of the circle), before it was rounded to halves and long plates were refused.
   - V6 on open sections: the unequal angle was built with its long leg upright, so the anchors (160 from the post) missed it. `Place.Angle(doc, PAngle, ...)` turns the legs as the layout has them, for bases and beams alike.
   - The drawing in the dimensions window names the side of the angle (Left, Back...), because it always looks with the angle on one side.
+  - Grout is a floor (Pavel 1 Jan 2027: "let it be a floor"), type "Grout 50" by thickness, not structural, not room bounding; a generic shape only where Revit refuses the floor. `Probe.IsGrout` covers both. It never counts as the concrete under a column.
   - The ids of the cage angles are stored with ";" as everywhere (marks failed on ",").
 
 ## Beam to beam (2026-12-29, branch claude/project-thread-p8pmra, not run in Revit yet)

@@ -27,7 +27,7 @@ namespace Ook.Steel.Core
             var elems = rec.Members.Concat(rec.Parts).Select(doc.GetElement).Where(e => e != null).ToList();
             var bolts = elems.OfType<FamilyInstance>().Where(b => FamilyService.CutsHole(b.Symbol.FamilyName)).ToList();
             if (bolts.Count == 0) return notes;
-            var solid = elems.Where(e => !(e is DirectShape) && !Probe.IsBolt(e) && !Probe.IsWeld(e)).Select(e => e.Id).Distinct().ToList();
+            var solid = elems.Where(e => !Probe.IsGrout(e) && !Probe.IsBolt(e) && !Probe.IsWeld(e)).Select(e => e.Id).Distinct().ToList();
             doc.Regenerate();
             // what each shank passes is found on the uncut parts, then all holes are cut at once
             var todo = new List<(FamilyInstance b, Element e)>();
