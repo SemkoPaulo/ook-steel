@@ -65,7 +65,9 @@ namespace Ook.Steel.BeamBeam
             if (no.Contains(PurlinRules.Turn)) return new FixableException(no, "turned");
             return no.EndsWith("not supported in this category.", StringComparison.Ordinal) ? new FixableException(no, "section") : new OokException(no);
         }
-        static bool Slanted(string code) => code == "G1" || code == "G4" || code == "G8";
+        /// <summary>Types for a secondary beam that slopes or is turned in plan; their cards show it (JointCards).</summary>
+        public static readonly string[] Slanting = { "G1", "G4", "G8" };
+        static bool Slanted(string code) => Slanting.Contains(code);
         static readonly List<string> Thick = new[] { 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 35, 40 }.Select(x => x.ToString()).ToList();
 
         /// <summary>Why a type does not suit these members; null: it does.</summary>

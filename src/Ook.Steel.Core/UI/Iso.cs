@@ -231,6 +231,11 @@ namespace Ook.Steel.Core.UI
         /// <summary>I-beam from x0 to x1, its top at z = top; c: another role (a stub).</summary>
         public Iso BeamI(double x0, double x1, double top, double h, double b, double tf, double tw, Ink3? c = null) =>
             Extrude(new P3(x0, 0, top - h / 2), Uy, Uz, x1 - x0, ISection(h, b, tf, tw), c ?? Beam, LineOf(c ?? Beam), 1.2);
+        /// <summary>Square or rectangular tube from x0 to x1, its top at z = top.</summary>
+        public Iso BeamBox(double x0, double x1, double top, double h, double b, double t, Ink3? c = null)
+        {
+            double a = b / 2, d = h / 2, i = a - t, k = d - t; return Extrude(new P3(x0, 0, top - d), Uy, Uz, x1 - x0, new[] { new[] { -a, -d, a, -d, i, -k, -i, -k }, new[] { a, -d, a, d, i, k, i, -k }, new[] { a, d, -a, d, -i, k, i, k }, new[] { -a, d, -a, -d, -i, -k, -i, k } }, c ?? Beam, LineOf(c ?? Beam), 1.2);
+        }
         /// <summary>Channel beam: web from y = 0 to tw away from the viewer's side, flanges behind it.</summary>
         public Iso BeamU(double x0, double x1, double top, double h, double b, double tf, double tw, Ink3? c = null) =>
             Extrude(new P3(x0, 0, top - h / 2), Uy, Uz, x1 - x0, new[]

@@ -178,6 +178,20 @@ static class Program
         if (html != null)
         {
             var sb = new System.Text.StringBuilder("<meta charset=utf-8><style>figure{display:inline-block;margin:4px;border:1px solid #ccc}figcaption{font:12px sans-serif}</style>"); int bad = 0;
+            if (args.Contains("cards"))
+            {
+                // every picture once, and whether the picture that is chosen shows the way the members really run
+                foreach (var n in JointCards.Names.Where(n => only == null || n.Split('.')[0] == only)) sb.Append($"<figure>{JointCards.Named(n).ToSvg(330)}<figcaption>{n}</figcaption></figure>"); System.IO.File.WriteAllText(html, sb.ToString());
+                var seen = new SortedDictionary<string, string>(); int wrongs = 0, all = 0;
+                foreach (var code in JointRules.Codes.Where(c => only == null || c == only)) foreach (var k in Cases(code))
+                {
+                    JointData d; try { d = JointData.Of(code, k.A, k.B, k.C); } catch (OokException) { continue; }
+                    var n = JointCards.Variant(code, d); JointCards.Named(n); all++; var w = n.Split('.'); var j = d.J; bool roof = Math.Abs(j.Up.Y) > 0.03 && j.Kind != Meet.End && j.Kind != Meet.Corner && !j.M.Post && !j.S.Post; if (!seen.ContainsKey(n)) seen[n] = code + " " + k.Name;
+                    bool ok = (j.Slope > 1) == w.Contains("up") && (j.Slope < -1) == w.Contains("down") && (j.Skew > 1) == w.Contains("turn") && (j.Skew < -1) == w.Contains("skew") && roof == (w.Contains("slope") || n == "L5") && JointCards.Names.Contains(n);
+                    if (!ok && wrongs++ < 20) Console.WriteLine($"card {n} for {code} {k.Name}: skew {j.Skew:0.#}, slope {j.Slope:0.#}, up {j.Up.Y:0.##}");
+                }
+                foreach (var q in seen) Console.WriteLine($"  {q.Key}: {q.Value}"); Console.WriteLine($"{JointCards.Names.Length} cards, faces outside their plane {Ook.Steel.Core.UI.Iso.Folded}; {all} joints, {wrongs} with a wrong card"); return wrongs > 0 ? 1 : 0;
+            }
             if (args.Contains("purlins")) { foreach (var n in PurlinCards.Names) sb.Append($"<figure>{JointCards.Named(n).ToSvg(330)}<figcaption>{n}</figcaption></figure>"); System.IO.File.WriteAllText(html, sb.ToString()); return 0; }
             foreach (var n in JointCards.Names.Where(n => only == null || n.Split('.')[0] == only)) sb.Append($"<figure>{JointCards.Named(n).ToSvg(330)}<figcaption>{n}</figcaption></figure>"); Console.WriteLine("card faces outside their plane: " + Ook.Steel.Core.UI.Iso.Folded);
             foreach (var code in JointRules.Codes.Where(c => only == null || c == only))

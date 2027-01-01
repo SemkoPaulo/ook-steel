@@ -9,7 +9,9 @@ namespace Ook.Steel.BeamBeam
     /// the viewer looks at the -x side of the purlin.</summary>
     public static class PurlinCards
     {
-        public static readonly string[] Names = { "L4", "L4.slope", "L4.joint", "L4.q", "L5", "L5.level", "L5.joint", "L6", "L6.i", "L6.sides", "L6.joint", "L1.purlin", "L2.purlin", "Q4.i" };
+        static readonly string[] Level = { "L4", "L4.joint", "L4.q", "L5.joint", "L6", "L6.i", "L6.sides", "L6.joint", "L1.purlin", "L1.u", "L2.purlin", "Q4.i" };
+        /// <summary>".slope": the same on a rafter. L5 is the one that is drawn on a rafter by itself.</summary>
+        public static readonly string[] Names = Level.Concat(Level.Concat(new[] { "L3", "Q4" }).Select(n => n + ".slope")).Concat(new[] { "L5", "L5.level" }).ToArray();
         const double Hm = 330, Bm = 170, Tm = 13, Wm = 8, H = 200, T = 11, S = 7, U = 75, I = 100, Q = 60, Y0 = -400, Y1 = 330;
 
         static Iso Rafter(double slope = 0, double x0 = -300, double x1 = 330) { var s = new Iso(); return s.At(0, 0, 0, 90, slope).BeamI(x0, x1, 0, Hm, Bm, Tm, Wm, Iso.Column); }
@@ -36,9 +38,9 @@ namespace Ook.Steel.BeamBeam
             var s = Rafter(slope); if (joint) { Ch(s, 0, 8, Y1); Ch(s, 0, Y0, -8); } else Ch(s, 0); double h = joint ? 80 : 65; Angle(s, h, 120);
             foreach (var y in joint ? new[] { -50.0, 50 } : new[] { -35.0, 35 }) if (joint) foreach (var z in new[] { 45.0, 92 }) s.Bolt('x', 0, y, z, -10, S, 16); else s.Bolt('x', 0, y, 70, -10, S, 18); return s.ToSketch();
         }
-        static Sketch L4Tube()
+        static Sketch L4Tube(double slope = 0)
         {
-            var s = Rafter(); Tube(s, 0, Y0, Y1, Q); Angle(s, 60, 95, 8, 80); foreach (var y in new[] { -30.0, 30 }) s.Bolt('x', 0, y, 58, -8, 2 * Q, 14); return s.ToSketch();
+            var s = Rafter(slope); Tube(s, 0, Y0, Y1, Q); Angle(s, 60, 95, 8, 80); foreach (var y in new[] { -30.0, 30 }) s.Bolt('x', 0, y, 58, -8, 2 * Q, 14); return s.ToSketch();
         }
         /// <summary>Upright plate with a rib behind it, the purlin a little above the rafter.</summary>
         static Sketch L5(double slope, bool joint = false)
@@ -59,24 +61,31 @@ namespace Ook.Steel.BeamBeam
             }
             return s.ToSketch();
         }
-        static Sketch Flanges(double slope)
+        static Sketch Flanges(double slope, bool channel = false)
         {
-            var s = Rafter(slope); Dbl(s, 0); foreach (var x in new[] { -30.0, 30 }) foreach (var y in new[] { -46.0, 46 }) s.Bolt('z', x, y, 0, T, -Tm, 14); return s.ToSketch();
+            var s = Rafter(slope); if (channel) Ch(s, 0); else Dbl(s, 0); foreach (var x in channel ? new[] { 45.0 } : new[] { -30.0, 30 }) foreach (var y in new[] { -46.0, 46 }) s.Bolt('z', x, y, 0, T, -Tm, 14); return s.ToSketch();
         }
         static Sketch Over(double slope)
         {
             var s = Rafter(slope); Dbl(s, 0, 5, Y1); Dbl(s, 0, Y0, -5); foreach (var x in new[] { -30.0, 30 }) foreach (var y in new[] { -46.0, 46 }) s.Bolt('z', x, y, 0, T, -Tm, 14);
             s.Plate(-11, -3, -120, 120, 45, 155, Iso.Cover).Plate(3, 11, -120, 120, 45, 155, Iso.Cover); foreach (var y in new[] { -85.0, -40, 40, 85 }) foreach (var z in new[] { 75.0, 125 }) s.Bolt('x', 0, y, z, -11, 11, 14); return s.ToSketch();
         }
-        static Sketch Welded() { var s = Rafter(8); Tube(s, 0); s.WeldY(-Q, 0, -8, 8, -Bm / 2 + 5, Bm / 2 - 5); return s.ToSketch(); }
+        /// <summary>The lower beam hangs under the sloped one.</summary>
+        static Sketch Under(double slope)
+        {
+            var s = Rafter(slope); foreach (var q in new[] { 1, -1 }) s.RibUp(-6, 6, q * Wm / 2, q * (Bm / 2 - 3), -Hm + Tm, -Tm); Dbl(s, -Hm - H); foreach (var x in new[] { -30.0, 30 }) foreach (var y in new[] { -46.0, 46 }) s.Bolt('z', x, y, 0, -Hm - T, -Hm + Tm, 14); return s.ToSketch();
+        }
+        static Sketch OnTube(double slope) { var s = new Iso(); s.At(0, 0, 0, 90, slope).BeamBox(-230, 260, 0, 2 * Q, 2 * Q, 5, Iso.Column); Tube(s, 0, -260, 300); s.Plate(-Q - 9, -Q, -Q + 5, Q - 5, 0, 9, Iso.WeldInk); return s.ToSketch(); }
+        static Sketch Welded(double slope) { var s = Rafter(slope); Tube(s, 0); s.WeldY(-Q, 0, -8, 8, -Bm / 2 + 5, Bm / 2 - 5); return s.ToSketch(); }
 
         public static Sketch Draw(string n)
         {
-            switch (n)
+            double up = n.EndsWith(".slope") ? 10 : 0;
+            switch (up > 0 ? n.Substring(0, n.Length - 6) : n)
             {
-                case "L4": return L4(); case "L4.slope": return L4(10); case "L4.joint": return L4(0, true); case "L4.q": return L4Tube(); case "L5": return L5(14); case "L5.level": return L5(0); case "L5.joint": return L5(0, true);
-                case "L6": return L6('Q', false); case "L6.i": return L6('I', false, false, 8); case "L6.sides": return L6('Q', true); case "L6.joint": return L6('Q', false, true);
-                case "L1.purlin": return Flanges(8); case "L2.purlin": return Over(0); case "Q4.i": return Welded(); default: return null;
+                case "L4": return L4(up); case "L4.joint": return L4(up, true); case "L4.q": return L4Tube(up); case "L5": return L5(14); case "L5.level": return L5(0); case "L5.joint": return L5(up, true);
+                case "L6": return L6('Q', false, false, up); case "L6.i": return L6('I', false, false, up); case "L6.sides": return L6('Q', true, false, up); case "L6.joint": return L6('Q', false, true, up);
+                case "L1.purlin": return Flanges(up); case "L1.u": return Flanges(up, true); case "L2.purlin": return Over(up); case "L3": return Under(up); case "Q4": return OnTube(up); case "Q4.i": return Welded(up); default: return null;
             }
         }
     }
