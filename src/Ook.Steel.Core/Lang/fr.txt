@@ -2228,6 +2228,10 @@ it presses sideways on the base with => il pousse latéralement sur le pied avec
 The column leans by => Le poteau est incliné de
 a base is made for up to => un pied est prévu jusqu'à
 Revit could not cut the lower end of the inclined column level. => Revit n'a pas pu couper à l'horizontale le bas du poteau incliné.
+Number of anchors => Nombre de tiges
+4 anchors => 4 tiges
+6 anchors => 6 tiges
+8 anchors => 8 tiges
 8 anchors instead of 4 => 8 tiges au lieu de 4
 grout => mortier
 # beam to beam

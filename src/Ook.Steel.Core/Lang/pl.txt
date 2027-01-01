@@ -2228,6 +2228,10 @@ it presses sideways on the base with => naciska na podstawę w bok siłą
 The column leans by => Słup jest pochylony o
 a base is made for up to => podstawa jest możliwa do
 Revit could not cut the lower end of the inclined column level. => Revit nie mógł przyciąć poziomo dołu pochylonego słupa.
+Number of anchors => Liczba kotew
+4 anchors => 4 kotwy
+6 anchors => 6 kotew
+8 anchors => 8 kotew
 8 anchors instead of 4 => 8 kotew zamiast 4
 grout => podlewka
 # beam to beam

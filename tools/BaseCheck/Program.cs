@@ -98,11 +98,11 @@ static class Program
                 var two = new ParamSet(r); foreach (var k in fields.Where(k => k.Kind == FieldKind.Number && k.Inner == null)) two.Set(k.Key, Math.Round(r.D(k.Key), 2)); BaseRules.Evaluate(code, b, two);
                 foreach (var f in fields.Where(f => f.Inner != null)) if (Math.Abs(two.D(f.Key) - r.D(f.Key)) > 0.0051) { wrong++; Console.WriteLine($"{code} {name} {g.Key}+10: BAD {f.Key} {r.D(f.Key)} becomes {two.D(f.Key)} when opened again"); }
             }
-            // every shape of the plate with 4 and 8 anchors: the usual one follows the number of anchors, a chosen one stays
-            if (fields.Any(f => f.Key == "psh")) foreach (bool n8 in new[] { false, true }) foreach (var sh in new[] { "" }.Concat(Builder.Shapes))
+            // every shape of the plate with 4, 6 and 8 anchors: the usual one follows the number of anchors, a chosen one stays
+            if (fields.Any(f => f.Key == "psh")) foreach (var nk in Builder.Numbers) foreach (var sh in new[] { "" }.Concat(Builder.Shapes))
             {
-                var v = new ParamSet(p); v.Set("n8", n8); var free = new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number || f.Key == "psh" || f.Key == "tr").Select(f => f.Key)); if (sh != "") { v["psh"] = sh; free.Remove("psh"); } var r = auto.Solve(new ParamSet(p), v, free); string id = $" {(n8 ? 8 : 4)} {(sh == "" ? "auto" : sh)}";
-                if (r.S("psh") != (sh == "" ? n8 ? "Round" : "Square" : sh)) { wrong++; Console.WriteLine($"{code} {name}{id}: BAD shape {r.S("psh")}"); }
+                var v = new ParamSet(p); v["nk"] = nk; var free = new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number || f.Key == "psh" || f.Key == "tr").Select(f => f.Key)); if (sh != "") { v["psh"] = sh; free.Remove("psh"); } var r = auto.Solve(new ParamSet(p), v, free); string id = $" {nk[0]} {(sh == "" ? "auto" : sh)}";
+                if (r.S("psh") != (sh == "" ? nk != Builder.Numbers[0] ? "Round" : "Square" : sh)) { wrong++; Console.WriteLine($"{code} {name}{id}: BAD shape {r.S("psh")}"); }
                 var e = BaseRules.Evaluate(code, b, r).Where(z => z.Level >= Severity.Warning).ToList(); if (!e.Any(z => z.Level >= Severity.Error)) Look(id, r);   // eight anchors round a thin tube: the plugin refuses them
                 if (e.Count > 0) Console.WriteLine($"{code} {name}{id}: " + string.Join(" | ", e.Select(z => z.Level + " " + z.Text)));
                 if (verbose) Console.WriteLine($"{code} {name}{id}: L {r.D("bl")}, ax {r.D("ax")}, ex {r.D("ex")}");

@@ -2240,6 +2240,10 @@ it presses sideways on the base with => она давит на базу вбок
 The column leans by => Наклон колонны
 a base is made for up to => база делается для наклона не больше
 Revit could not cut the lower end of the inclined column level. => Revit не смог подрезать низ наклонной колонны горизонтально.
+Number of anchors => Количество анкеров
+4 anchors => 4 анкера
+6 anchors => 6 анкеров
+8 anchors => 8 анкеров
 8 anchors instead of 4 => 8 анкеров вместо 4
 grout => подливка
 # beam to beam

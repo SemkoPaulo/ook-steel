@@ -51,8 +51,11 @@ namespace Ook.Steel.ColumnBase
         public double Grout => P.B("grout") ? D("gth") : 0;
         public int Kf => P.I("kf"); public int Kr => P.I("kfr", P.I("kf"));
         bool Site => P.S("weldAt") == "Site";
-        /// <summary>Number of anchors of B4 and B5: rows on both sides of an I, four or eight at a tube.</summary>
-        public int Count => C.Open ? 2 * Math.Max(2, P.I("nr", 2)) : P.B("n8") ? 8 : 4;
+        /// <summary>Number of anchors of B4 and B5: rows on both sides of an I, four or eight at a square tube, four, six or eight on a circle round a round one.</summary>
+        public int Count => C.Open ? 2 * Math.Max(2, P.I("nr", 2)) : Number(P);
+        /// <summary>Choices for a round tube (Pavel 2027-01-01): six are the usual ones over 250 mm, they stand 8d apart on nearly the same plate as eight at 6d.</summary>
+        public static readonly string[] Numbers = { "4 anchors", "6 anchors", "8 anchors" };
+        public static int Number(ParamSet p) => Numbers.Contains(p.S("nk")) ? p.S("nk")[0] - '0' : p.B("n8") ? 8 : 4;
         double Sx => D("shx"); double Sy => D("shy");
         double Hx => C.H / 2; double Hy => C.S == Shape.O ? C.H / 2 : C.B / 2;
 
@@ -69,13 +72,13 @@ namespace Ook.Steel.ColumnBase
         /// <summary>Round tube with anchors on a circle: ax is the diameter of the circle.</summary>
         public bool Circle => C.S == Shape.O && (Code == "B4" || Code == "B5" || Code == "B7");
         public static readonly string[] Shapes = { "Round", "Octagonal", "Square" };
-        /// <summary>A round tube with anchors on a circle has a choice of plate (Pavel 2027-01-01): round with 8 anchors, square with 4 as the usual ones.</summary>
+        /// <summary>A round tube with anchors on a circle has a choice of plate (Pavel 2027-01-01): round with 6 or 8 anchors, square with 4 as the usual ones.</summary>
         public bool HasShape => C.S == Shape.O && (Code == "B4" || Code == "B5");
-        public static string UsualShape(ParamSet p) => p.B("n8") ? Shapes[0] : Shapes[2];
+        public static string UsualShape(ParamSet p) => Number(p) > 4 ? Shapes[0] : Shapes[2];
         public string PlateShape => !HasShape ? Shapes[2] : Shapes.Contains(P.S("psh")) ? P.S("psh") : UsualShape(P);
         /// <summary>Distance of an anchor from the axis towards the nearest edge, as a part of the radius of the circle: a disc has its edge before every anchor, an
-        /// octagon with 4 anchors a side.</summary>
-        public double CircleK => PlateShape == Shapes[0] || PlateShape == Shapes[1] && Count == 4 ? 1 : Math.Cos(Math.PI / Count);
+        /// octagon with 4 or 6 anchors a side, and so has a square before two of 6.</summary>
+        public double CircleK => PlateShape == Shapes[0] || PlateShape == Shapes[1] && Count == 4 || Count == 6 ? 1 : Math.Cos(Math.PI / Count);
         /// <summary>Anchors on a circle: in steps of 0.05 mm, so that the length does not change when its parts are read from the window with two decimals.</summary>
         public double PlateL => Circle ? Math.Round(((Code == "B7" ? D("ax") : D("ax") * CircleK) + 2 * D("ex")) * 20) / 20 : Modes(Code, C.S).x == 'A' ? D("ax") + 2 * D("ex") : C.H + 2 * D("ox");
         public double PlateW => Circle ? PlateL : Modes(Code, C.S).y == 'A' ? (Code == "B5" && C.S == Shape.Q && P.B("n8") || Code == "B7" && C.S == Shape.Q ? D("ax") - C.H + C.B : Code == "B7" && P.I("nc") < 2 ? 0 : D("ay")) + 2 * D("ey") : (C.S == Shape.O ? C.H : C.B) + 2 * D("oy");
@@ -181,7 +184,7 @@ namespace Ook.Steel.ColumnBase
         void B2() { double z = Start(); foreach (var i in Sg) foreach (var j in Sg) Anchor(i * D("ax") / 2, (C.Web0 + C.Web1) / 2 + j * D("ay") / 2, z, D("tp"), "base"); }
         void Corner4(double z) { foreach (var i in Sg) foreach (var j in Sg) OnBase(z, (i * D("ax") / 2, j * D("ay") / 2)); }
         void Corners() => Corner4(Start());
-        void OnCircle(double z, double from) { for (int i = 0; i < Count; i++) { double a = from + 2 * Math.PI * i / Count; OnBase(z, (D("ax") / 2 * Math.Cos(a), D("ax") / 2 * Math.Sin(a))); if (Count == 8) L.Anchors[L.Anchors.Count - 1].Hook = new P3(-Math.Cos(a), -Math.Sin(a), 0); } }
+        void OnCircle(double z, double from) { for (int i = 0; i < Count; i++) { double a = from + 2 * Math.PI * i / Count; OnBase(z, (D("ax") / 2 * Math.Cos(a), D("ax") / 2 * Math.Sin(a))); if (Count > 4) L.Anchors[L.Anchors.Count - 1].Hook = new P3(-Math.Cos(a), -Math.Sin(a), 0); } }
         double[] RowsY() { int m = Math.Max(2, Count / 2); return Enumerable.Range(0, m).Select(i => D("ay") * (i / (m - 1.0) - 0.5)).ToArray(); }
         void B4()
         {
