@@ -117,6 +117,11 @@ static class Program
                 v.Set("one", false); var back = auto.Solve(new ParamSet(p), v, free); if (code == "V3" && (back.S("na") != p.S("na") || back.S("la") != p.S("la"))) { wrong++; Console.WriteLine($"{code} {name}: BAD the tick off again gives other sizes"); }
             }
             if (fail.Count > 0 || moved.Count > 0) { notes++; Console.WriteLine($"{code} {name}: {(moved.Count > 0 ? "auto " + string.Join(", ", moved) : "")} ({clock.ElapsedMilliseconds} ms) {string.Join(" | ", fail.Select(k => k.Level + " " + k.Text))}"); }
+            if (code == "V5") foreach (double g in new[] { 5.0, 10, 20 })   // no gap is the usual value; a typed one moves the bolts up
+            {
+                var v = new ParamSet(p); v.Set("gap", g); var free = new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number && f.Key != "gap").Select(f => f.Key)); var r = auto.Solve(new ParamSet(p), v, free);
+                var bad = BaseRules.Evaluate(code, b, r).Where(x => x.Level == Severity.Error || x.Level == Severity.Warning).Select(x => x.Text).ToList(); Console.WriteLine($"{code} {name} gap {g}: zb {r.S("zb")} hu {r.S("hu")}" + (bad.Count > 0 ? " BAD " + string.Join("; ", bad) : ""));
+            }
             if (verbose) Console.WriteLine($"{code} {name}: " + string.Join("; ", p.Where(k => !k.Key.StartsWith("info_mem")).Select(k => k.Key + "=" + k.Value)));
         }
         if (args.Contains("sides"))   // the choice of a side in the dimensions window, posts turned in plan: BaseCheck sides V4 out.html

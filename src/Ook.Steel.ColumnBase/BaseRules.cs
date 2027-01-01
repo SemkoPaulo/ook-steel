@@ -170,7 +170,7 @@ namespace Ook.Steel.ColumnBase
             if (Bolted(code)) p["bolt"] = h <= 120 || c.Open && c.B < 90 ? "M12" : "M16";
             if (Angled(code) || code == "V5")
             {
-                int bd = new Builder(code, c, p).BoltDia; double d0 = Detailing.D0(bd), e1 = C5(1.5 * d0), nut = Nut(bd), gap = 10; p.Set("gap", gap); p.Set("nb", c.S == Shape.Q && Wide(code, c) >= 160 ? 2 : c.S == Shape.I ? 2 : 1); p.Set("rows", 1); p.Set("pz", C5(3 * d0));
+                int bd = new Builder(code, c, p).BoltDia; double d0 = Detailing.D0(bd), e1 = C5(1.5 * d0), nut = Nut(bd), gap = code == "V5" ? 0 : 10; p.Set("gap", gap); p.Set("nb", c.S == Shape.Q && Wide(code, c) >= 160 ? 2 : c.S == Shape.I ? 2 : 1); p.Set("rows", 1); p.Set("pz", C5(3 * d0));
                 if (c.S == Shape.I) p.Set("pb", c.Tw + 2 * (c.R + nut + 1) > 1.0 * Math.Min(c.B, 60) ? C5(c.Tw + 2 * (c.R + nut + 1)) : Math.Min(C5(0.55 * c.B), C5(c.B - 3 * d0))); else p.Set("pb", C5(3 * d0));
                 if (c.S == Shape.I) p.Set("pb", Math.Max(p.D("pb"), C5(c.Tw + 2 * (c.R + nut + 1))));
                 p.Set("gb", c.S == Shape.U ? Math.Max(Math.Ceiling(c.R + nut + 1), Math.Min(C5((c.B - c.Tw) * 0.5), Math.Floor(c.B - c.Tw - 1.5 * d0))) : 0);
@@ -190,7 +190,7 @@ namespace Ook.Steel.ColumnBase
                 }
                 else
                 {
-                    bool q = c.S == Shape.Q; p.Set("rows", 2); p.Set("nb", !q ? 1 : c.H >= 160 ? 2 : 1); p.Set("zb", gap + e1); p.Set("hu", gap + 2 * e1 + p.D("pz"));
+                    bool q = c.S == Shape.Q; p.Set("rows", 2); p.Set("nb", !q ? 1 : c.H >= 160 ? 2 : 1); kr = (int)Detailing.DefaultLeg(p.D("tu"), tp); double zb = Math.Max(gap + e1, C5(kr + nut + 1)); p.Set("zb", zb); p.Set("hu", zb + e1 + p.D("pz"));
                     p.Set("wu", q ? c.H - 2 * Math.Ceiling(c.Cr) : Math.Floor((c.H - 2 * (c.Tf + c.R) - 6) / 5) * 5); p.Set("wu", Math.Max(p.D("wu"), Math.Min(2 * e1, c.H)));
                     double tu = p.D("tu"); kr = (int)Detailing.DefaultLeg(tu, tp); p.Set("kfr", kr); p.Set("ax", Math.Max(8 * d, H + 2 * C5(w + 8))); p.Set("ay", Math.Max(8 * d, C5(0.6 * B))); p.Set("oy", C5(tu + kr + 10)); if (!q) Cover();
                     if (q && B / 2 + p.D("oy") < edge) p.Set("oy", C5(edge - B / 2));

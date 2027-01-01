@@ -213,7 +213,7 @@ namespace Ook.Steel.ColumnBase
         /// <summary>Shoe: base plate with upright plates, the post is held by bolts through it.</summary>
         static Sketch V5(Shape k)
         {
-            var s = Ground().Floor(200, 160).Plate(-135, 135, -100, 100, 0, 14, Iso.End).Post(k, 28, 320);
+            var s = Ground().Floor(200, 160).Plate(-135, 135, -100, 100, 0, 14, Iso.End).Post(k, 14, 320);
             if (k == Shape.Q)
             {
                 foreach (var j in new[] { -1, 1 }) { double a = j < 0 ? -R - 9 : R; s.Plate(-50, 50, a, a + 9, 14, 150, Iso.Cover).WeldX(-50, 50, j < 0 ? a : a + 9, 14, j * 8, 8); }
