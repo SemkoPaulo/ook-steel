@@ -132,7 +132,7 @@ namespace Ook.Steel.Core
             ElementId Of(string s) => long.TryParse(s, out var v) && map.TryGetValue(Ids.Make(v), out var to) ? to : null;
             foreach (var key in r.State.Keys.Where(k => k == "pen" || k.EndsWith(".pen", StringComparison.Ordinal)).ToList())
                 if (Of(r.State[key]) is ElementId pen) r.State[key] = Ids.Value(pen).ToString(CultureInfo.InvariantCulture); else r.State.Remove(key);
-            if (r.State.TryGetValue(Marks.CageKey, out var cage)) r.State[Marks.CageKey] = string.Join(",", ConnectionStore.Split(cage).Where(map.ContainsKey).Select(id => Ids.Value(map[id])));
+            if (r.State.TryGetValue(Marks.CageKey, out var cage)) r.State[Marks.CageKey] = ConnectionStore.Join(ConnectionStore.Split(cage).Where(map.ContainsKey).Select(id => map[id]));
             r.State.Remove(Neighbours.SharedKey);   // set again by the next check
             if (r.State.TryGetValue(Marks.JointsKey, out var joints))
                 r.State[Marks.JointsKey] = string.Join(";", joints.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(p => string.Join(",", p.Split(',').Select(s => Of(s) is ElementId to ? Ids.Value(to).ToString(CultureInfo.InvariantCulture) : s))));

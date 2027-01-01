@@ -190,6 +190,19 @@ namespace Ook.Steel.ColumnBase
             foreach (var f in ends.Where(f => f.Origin.Z < low)) foreach (var cl in f.Face.GetEdgesAsCurveLoops()) foreach (var q in cl.SelectMany(x => x.Tessellate())) { double z = f.ToWorld.OfPoint(q).Z; a = Math.Min(a, z); b = Math.Max(b, z); }
             return b > a ? U.Mm(b - a) : 0;
         }
+        /// <summary>A plate that the column family itself has at its lower end (many ready-made families draw one): how far (mm) it reaches above the lowest point, and its
+        /// size in plan; 0: none. It is what stands out of the section near the lower end.</summary>
+        static (double high, double l, double b) OwnPlate(BaseCtx c, Element col)
+        {
+            const double near = 200; double low = Level(col), top = low, x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+            foreach (var so in GeoUtil.Solids(col)) foreach (Edge e in so.Edges) foreach (var q in e.Tessellate())
+            {
+                if (U.Mm(q.Z - low) > near) continue; var d = q - c.O; d -= c.Axis * d.DotProduct(c.Axis); double x = U.Mm(d.DotProduct(c.X)), y = U.Mm(d.DotProduct(c.Y));
+                if (Math.Abs(x) < c.C.H / 2 + 3 && Math.Abs(y) < c.C.B / 2 + 3) continue;
+                top = Math.Max(top, q.Z); x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y);
+            }
+            return x1 - x0 + y1 - y0 > 0 ? (Math.Max(0.1, U.Mm(top - low)), x1 - x0, y1 - y0) : (0, 0, 0);
+        }
         static Parameter Style(Element col) => col.get_Parameter(BuiltInParameter.SLANTED_COLUMN_BASE_CUT_STYLE);
         static Parameter Longer(Element col) => col.get_Parameter(BuiltInParameter.SLANTED_COLUMN_BASE_EXTENSION);
         static double? TopOf(Element e) => e?.get_BoundingBox(null)?.Max.Z;
@@ -199,19 +212,19 @@ namespace Ook.Steel.ColumnBase
         {
             var col = c.Column; if (Fixed(col) is string why) throw new OokException(why);
             if (ConnectionStore.All(doc).Any(r => r.Id != rec.Id && r.State.ContainsKey(Mode) && r.Members.Count > 0 && r.Members[0] == col.Id)) throw new OokException("This column already has a base.");
-            double was = Level(col), delta = z - was; bool leans = c.Lean > 0.03; if (Math.Abs(U.Mm(delta)) < 0.05 && !(leans && Skew(col) > 0.05)) return;
+            double was = Level(col), delta = z - was; bool leans = c.Lean > 0.03; var own = OwnPlate(c, col); if (own.high == 0 && Math.Abs(U.Mm(delta)) < 0.05 && !(leans && Skew(col) > 0.05)) return;
             double? concrete = TopOf(c.Concrete); string mode; double steep = c.Axis.Z;   // along the axis = height / steep
             void Back() { Restore(doc, rec); }
-            if (leans && Style(col) is Parameter st && !st.IsReadOnly && st.StorageType == StorageType.Integer)
+            if (leans && own.high == 0 && Style(col) is Parameter st && !st.IsReadOnly && st.StorageType == StorageType.Integer)
             {
-                // Revit's own level cut of a slanted column; its number is found by trying, the result is measured
+                // Revit's own level cut of a slanted column (0 square to the axis, 1 level, 2 plumb); the result is measured
                 int first = st.AsInteger(), best = first; double least = Skew(col);
-                for (int i = 0; i < 3 && least > 0.05; i++) { if (i == first) continue; try { if (!st.Set(i)) continue; doc.Regenerate(); double k = Skew(col); if (k < least - 1e-6) { least = k; best = i; } } catch (Exception ex) { Log.Write("Cut style " + i + ": " + ex.Message); } }
+                if (first != 1 && least > 0.05) try { if (st.Set(1)) { doc.Regenerate(); double k = Skew(col); if (k < least - 1e-6) { least = k; best = 1; } } } catch (Exception ex) { Log.Write("Cut style: " + ex.Message); }
                 if (st.AsInteger() != best) { st.Set(best); doc.Regenerate(); }
                 if (best != first) rec.State["bot.style"] = first.ToString();
                 Log.Write($"Base: cut style {first} -> {best}, end out of level by {U.F(Math.Round(least, 2))} mm");
             }
-            double rest = leans ? Skew(col) : 0; bool level = rest <= 0.05; if (level) rest = 0; else rest += 5;   // what stands out below the level z is cut by a void
+            double rest = Math.Max(own.high, leans ? Skew(col) : 0); bool level = rest <= 0.05; if (level) rest = 0; else rest += 5;   // what stands out below the level z is cut by a void
             delta = z - U.Ft(rest) - Level(col);
             bool Slide()   // the base extension of a slanted column: its location line stays as it is
             {
@@ -250,10 +263,15 @@ namespace Ook.Steel.ColumnBase
             }
             else if (!level)
             {
-                if (!Place.CutByPlane(doc, col, c.O + (c.Axis * ((z - c.O.Z) / steep)), -XYZ.BasisZ, c.X, false)) throw new OokException("Revit could not cut the lower end of the inclined column level.");
+                if (!Place.CutByPlane(doc, col, c.O + (c.Axis * ((z - c.O.Z) / steep)), -XYZ.BasisZ, c.X, false)) throw new OokException(own.high > 0 ? "The column family has a plate of its own at the lower end, and Revit could not cut it off. Switch that plate off in the properties of the column." : "Revit could not cut the lower end of the inclined column level.");
                 doc.Regenerate();
             }
             if (leans && Skew(col) > 0.5) throw new OokException("Revit could not cut the lower end of the inclined column level.");
+            if (own.high > 0)
+            {
+                Log.Write($"Base: the column family has its own plate {U.F(Math.Round(own.l))} x {U.F(Math.Round(own.b))} x {U.F(Math.Round(own.high, 1))}: cut off"); if (OwnPlate(c, col).high > 0) throw new OokException("The column family has a plate of its own at the lower end, and Revit could not cut it off. Switch that plate off in the properties of the column.");
+                Flow.Warnings.Add($"The column family has a plate of its own at the lower end ({U.F(Math.Round(own.l))} × {U.F(Math.Round(own.b))}): it was cut off");
+            }
             double got = Level(col); rec.State.Set(Cut, U.Mm(got - was));
             Log.Write($"Column {Ids.Value(col.Id)} bottom moved {U.F(U.Mm(got - was))} mm ({rec.State[Mode]})");
             if (Math.Abs(U.Mm(got - z)) > 0.5) throw new OokException($"Revit did not set the lower end of the column ({U.F(U.Mm(got - z))} mm off).");

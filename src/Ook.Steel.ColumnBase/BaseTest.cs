@@ -24,13 +24,14 @@ namespace Ook.Steel.ColumnBase
             string stop = Path.Combine(Path.GetDirectoryName(Log.PathName), "ook-stop.txt"); if (File.Exists(stop)) File.Delete(stop);
             var time = Stopwatch.StartNew(); bool quiet = Flow.Quiet; Flow.Quiet = true; int ok = 0, bad = 0, n = 0; var refused = new Dictionary<string, int>(); var shown = new HashSet<string>();
             void Say(string s) => Log.Write("BASETEST " + s); void Bad(string s) { bad++; Log.Write("BAD BaseTest " + s); }
-            Say(arg + " start");
+            Say(arg + " start"); var posts = arg.Contains("posts") ? TestPost.Files(ui.Application, 100, 300) : null;   // "posts": only square tubes made for the test (few models have them as columns)
             using (new Unattended(ui))
             using (var all = new TransactionGroup(doc, "Ook base test"))
                 try
                 {
-                    all.Start(); var level = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().OrderBy(l => Math.Abs(l.Elevation)).First(); var floor = Slab(doc);
-                    foreach (var sym in Sections(doc, sizes))
+                    all.Start(); var level = new FilteredElementCollector(doc).OfClass(typeof(Level)).Cast<Level>().OrderBy(l => Math.Abs(l.Elevation)).First(); var floor = Slab(doc); var made = new List<FamilySymbol>();
+                    if (posts != null) using (var t = new Transaction(doc, "test posts")) { SelfTest.Quiet(t); t.Start(); foreach (var (_, file) in posts) if (doc.LoadFamily(file, out var fam)) made.Add((FamilySymbol)doc.GetElement(fam.GetFamilySymbolIds().First())); t.Commit(); }
+                    foreach (var sym in posts != null ? made : Sections(doc, sizes))
                     {
                         if (time.Elapsed.TotalMinutes > limit || File.Exists(stop)) { Say("NOT DONE: " + sym.Name); break; }
                         foreach (var code in codes)
@@ -96,7 +97,8 @@ namespace Ook.Steel.ColumnBase
                 if (errs.Count > 0) Bad(name + ": " + string.Join(" | ", errs.Distinct().Take(8)) + info); else { ok++; Say("OK " + name + info); }
 
                 // a column at 3° leans over the leg of its weld by less than half a millimetre: Revit counts that as an overlap
-                IEnumerable<string> Verify(Document q, ConnectionRecord r, string stage) => SelfTest.Verify(q, r, stage).Where(e => !(c.Leans && e.Contains(" overlaps ") && e.Contains("Weld") && e.Contains(Ids.Value(col.Id).ToString())));
+                IEnumerable<string> Verify(Document q, ConnectionRecord r, string stage) => SelfTest.Verify(q, r, stage).Where(e => !(c.Leans && e.Contains(" overlaps ") && e.Contains("Weld") && e.Contains(Ids.Value(col.Id).ToString()) && Volume3(e) < 6 * (c.C.H + c.C.B)));
+                double Volume3(string e) { var v = System.Text.RegularExpressions.Regex.Match(e, @"by ([\d.,]+) mm³"); return v.Success && U.TryParse(v.Groups[1].Value, out var x) ? x : 1e9; }
                 void Place(string stage)
                 {
                     var l = BaseRules.Of(code, c, rec.Params).Make(); if (l.Bottom is double z && Math.Abs(U.Mm(ColumnBottom.Level(col) - c.O.Z) - z) > 0.5) errs.Add(stage + ": lower end at the wrong level");

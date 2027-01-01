@@ -783,6 +783,12 @@ NOT run: v128 in Revit 2022 with a model (only BreakLineFix), 2023–2026; panel
 - Not modelled: bars of the embedded plate (V1), taper washers, grout holes, welds of washers to the plate. No strength calculation.
 - Revit test command: `BaseTest [codes=] [size=] [min=] [samples]`. Then `UiFields B1,...,V6`.
 - Leaning columns up to 3° (Pavel 29 Dec 15:11, "делай пока то для чего не нужен ревит"): B1-B4 and V1 only, plate level, anchors plumb, end cut level (`ColumnBottom`: Revit's cut style, found by trying and measuring; else a void). The plate is centred on the axis at the level of its top. Other types are greyed with the reason. Braces get a separate plugin. Test: `BaseTest lean=2.5`.
+- First run in Revit 2027 (1 Jan 2027, 12 good, 10 bad), causes and fixes:
+  - **The round tube column family has a base plate of its own (400 × 300).** It ran into the ring weld and the anchor nuts, and misled the level cut of a leaning column. `ColumnBottom.OwnPlate` finds whatever stands out of the section within 200 mm of the lower end; the column is lengthened by that much and cut by the void, so the plate goes and comes back when the base is deleted. The user is told. If Revit does not cut it: an error that asks to switch the plate off.
+  - Leaning column: only cut style 1 (level) is tried. Style 2 is a plumb cut and looked level on a tube.
+  - Shear key: its automatic width fits between the anchors (`KeyWidth`), and follows them while it is Auto.
+  - Anchors on a circle: the plate length goes in steps of 0.05 mm; `AutoSize.Fit` takes the real share of a field in a size (0.924 of the circle), before it was rounded to halves and long plates were refused.
+  - The ids of the cage angles are stored with ";" as everywhere (marks failed on ",").
 
 ## Beam to beam (2026-12-29, branch claude/project-thread-p8pmra, not run in Revit yet)
 - 20 types, project `src/Ook.Steel.BeamBeam`, approved by Pavel 29 Dec 16:22 Kyiv: G1, G3-G8 pinned, M2 and M4 rigid, L1-L3 stacked, N1 post on a beam, Q1-Q7 small tubes, channels and posts. M1, M3 and G2 were dropped or merged; no vertical web plates in M2 (Pavel doubted them): a seat with a rib.

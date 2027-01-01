@@ -5,12 +5,11 @@ using System.Linq;
 using Autodesk.Revit.ApplicationServices;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Structure;
-using Ook.Steel.Core;
 
-namespace Ook.Steel.BeamBeam
+namespace Ook.Steel.Core
 {
-    /// <summary>For BeamBeamTest only: small square tubes as structural columns, drawn in the column template of the computer, because few models have them loaded.</summary>
-    static class TestPost
+    /// <summary>For BeamBeamTest and BaseTest only: small square tubes as structural columns, drawn in the column template of the computer, because few models have them loaded.</summary>
+    public static class TestPost
     {
         public static List<(double h, string file)> Files(Application app, params double[] sizes)
         {
@@ -18,7 +17,7 @@ namespace Ook.Steel.BeamBeam
             try
             {
                 var tpl = Template(app); if (tpl == null) { Log.Write("Test posts: no column template, upright beams are used"); return list; }
-                foreach (var h in sizes) { var path = Path.Combine(Path.GetTempPath(), "OokSteel", $"Test post {h}x4.rfa"); Directory.CreateDirectory(Path.GetDirectoryName(path)); Build(app, tpl, path, h, 4); list.Add((h, path)); }
+                foreach (var h in sizes) { double wall = h < 200 ? 4 : 8; var path = Path.Combine(Path.GetTempPath(), "OokSteel", $"Test post {h}x{wall}.rfa"); Directory.CreateDirectory(Path.GetDirectoryName(path)); Build(app, tpl, path, h, wall); list.Add((h, path)); }
             }
             catch (Exception ex) { Log.Write("Test posts, upright beams are used: " + ex); list.Clear(); }
             return list;
