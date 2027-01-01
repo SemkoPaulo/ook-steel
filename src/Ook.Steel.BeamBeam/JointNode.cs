@@ -66,7 +66,7 @@ namespace Ook.Steel.BeamBeam
                 foreach (var (at, n) in q.Planes) if (!Place.CutByPlane(doc, fi, Pt(at), Dir(n), Dir(q.N.Cross(n).Unit()), false)) throw new OokException("Revit could not cut a plate to its shape.");
                 foreach (var (at, n, dir, len, h) in q.Slots) if (!Place.CutSlot(doc, fi, Pt(at), Dir(n), Dir(dir), len, h)) throw new OokException("Revit could not cut a plate to its shape.");
             }
-            if (l.Angles.Count > 0) { var level = Place.LevelFor(doc, Of(0), Pt(new P3(0, 0, 0))); foreach (var a in l.Angles) Keep(Place.Angle(doc, Size(a.Size), Pt(a.Heel), Dir(a.Axis), Dir(a.DirA), Dir(a.DirB), a.Len, level), a.Id); }
+            if (l.Angles.Count > 0) { var level = Place.LevelFor(doc, Of(0), Pt(new P3(0, 0, 0))); foreach (var a in l.Angles) Keep(Place.Angle(doc, a, Pt(a.Heel), Dir(a.Axis), Dir(a.DirA), Dir(a.DirB), level), a.Id); }
             doc.Regenerate();
             foreach (var o in l.Bolts) { var s = AnchorSizes.All[o.D]; Keep(Place.BoltEitherWay(doc, Host(o.Host), made.Where(k => k.Key == "m" || k.Key == "s0" || k.Key == "s1").Select(k => k.Value), Pt(o.P), Dir(o.N), Dir(o.Ref), o.D, o.Grip, Detailing.BoltLength(o.Grip, s.H, s.M, o.D))); }
             foreach (var w in l.Welds) if (Place.Weld(doc, Host(w.Host), Pt(w.Start), Dir(w.Dir), Dir(w.N), Dir(w.Side), w.Len, w.Leg, w.Site) is FamilyInstance fw) Keep(fw);

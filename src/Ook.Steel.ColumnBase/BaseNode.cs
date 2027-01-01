@@ -64,7 +64,7 @@ namespace Ook.Steel.ColumnBase
                 foreach (var (u, v, cu, cv) in q.Cuts) Place.Chamfer(doc, fi, c.Pt(q.P(u ? q.L : 0, v ? q.W : 0, q.T / 2)), f.U, cu, cv);
             }
             var cage = new List<ElementId>(); var level = l.Angles.Count > 0 ? Place.LevelFor(doc, c.Column, c.O) : null;
-            foreach (var a in l.Angles) { var fi = Place.Angle(doc, Size(a.Size), c.Pt(a.Heel), c.Dir(a.Axis), c.Dir(a.DirA), c.Dir(a.DirB), a.Len, level); Keep(fi, a.Id); if (a.Cage) cage.Add(fi.Id); }
+            foreach (var a in l.Angles) { var fi = Place.Angle(doc, a, c.Pt(a.Heel), c.Dir(a.Axis), c.Dir(a.DirA), c.Dir(a.DirB), level); Keep(fi, a.Id); if (a.Cage) cage.Add(fi.Id); }
             if (cage.Count > 0) rec.State[Marks.CageKey] = ConnectionStore.Join(cage);
             doc.Regenerate();
             foreach (var a in l.Anchors) Keep(Place.Anchor(doc, Host(a.Host), c.Pt(a.P), XYZ.BasisZ, c.Dir(a.Hook), a.D, b.Kind, a.Grip, a.Above, a.Below, p.B("lock"), b.LevelNut));

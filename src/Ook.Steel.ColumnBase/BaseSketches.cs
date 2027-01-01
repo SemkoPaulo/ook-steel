@@ -91,6 +91,12 @@ namespace Ook.Steel.ColumnBase
                         an = L.Anchors.OrderBy(o => o.P.X).Last(); double e = Math.Abs(f0(a).X - an.P.X) < Math.Abs(f1(a).X - an.P.X) ? f0(a).X : f1(a).X; H(Px(e), Px(an.P.X), top - 12, "ea", top);
                     }
                 }
+                // the drawing always looks with the angle on one side: the name says which side of the post that is in the model
+                if (bp == null && P.S("face") != "" && (Code != "V3" || P.B("one")))
+                {
+                    var a = Cleats.First(); bool along = Math.Abs(a.Axis.Y) > 0.5; // two angles along the sides of a tube: between them, over the slab
+                    double ax = along ? Px(End(a, 0, 0, a.B / 2).X) : (Px(Math.Sign(L.Anchors[0].P.X) * Hx) + Px(L.Anchors[0].P.X)) / 2; S.Caption(ax, along ? low + 13 : Py(0), P.S("face"), Sketch.Plate, true);
+                }
                 P3 f0(PAngle q) => End(q, 0, 0, 0); P3 f1(PAngle q) => End(q, q.Len, 0, 0);
                 if (L.Bolts.Count > 0)
                 {

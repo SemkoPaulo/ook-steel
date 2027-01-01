@@ -525,6 +525,13 @@ namespace Ook.Steel.Core.Geometry
             return false;
         }
 
+        /// <summary>An angle of a layout: its DirA is the direction of the leg that is A long there, which can be the short leg (AngleDims), while the size list has the long one first.</summary>
+        public static FamilyInstance Angle(Document doc, PAngle a, XYZ heel, XYZ axis, XYZ dirA, XYZ dirB, Level level)
+        {
+            var s = AngleFamily.Parse(a.Size) ?? throw new OokException("Unknown angle size: " + a.Size); bool turned = Math.Abs(s.A - a.A) > 0.5;
+            return turned ? Angle(doc, s, heel, axis, dirB, dirA, a.Len, level) : Angle(doc, s, heel, axis, dirA, dirB, a.Len, level);
+        }
+
         /// <summary>Rolled angle (line-based framing family, see AngleFamily) along 'axis' from 'heel' for lengthMm. The outer heel
         /// corner is at 'heel'; leg A (a.A long) runs along dirA, leg B (a.B long) along dirB (unit vectors square to the axis and to
         /// each other). The family's origin, justification and section rotation do not matter: the section rotations (0, 90, 180,
