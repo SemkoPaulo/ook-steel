@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Windows.Media.Imaging;
@@ -9,7 +10,7 @@ using System.Windows.Threading;
 namespace Ook.Steel.Core.UI
 {
     /// <summary>
-    /// Our ribbon buttons look alike (Pavel 2026-12-25). Two things pyRevit has no setting for: it gives a split button a 24 px icon instead of 32,
+    /// Our ribbon buttons look alike (Pavel 2026-12-25). Things pyRevit has no setting for: it gives a split button a 24 px icon instead of 32,
     /// and Revit makes a button as wide as its longest line of text. The ribbon of Revit is AdWindows.dll, reached here by names only: when a
     /// version of Revit has no such property, the buttons stay as they were. pyRevit builds the buttons after its startup scripts and
     /// again at every Reload, so for a while after the start the buttons are looked at every two seconds.
@@ -45,12 +46,22 @@ namespace Ook.Steel.Core.UI
                         {
                             seen++;
                             if (Of(b, "MinWidth") is double w && !(w >= Least) && Give(b, "MinWidth", Least)) done++;
-                            if (Of(b, "Items") is IEnumerable inner && Bigger(b, inner, folder)) done++;
+                            if (Of(b, "Items") is IEnumerable inner) { if (Bigger(b, inner, folder)) done++; if (NoDouble(b)) done++; }
                         }
                 if (done == 0) return;
                 var text = $"Ribbon: {seen} buttons, {done} changes"; if (text != _last) Log.Write(text); _last = text;
             }
             catch (Exception ex) { _failed = true; Log.Write("Ribbon look: " + ex.Message); }
+        }
+
+        /// <summary>Revit repeats the command of a split button as the first line of its list (Pavel 2027-01-01: "Dimensions" stood twice). The line of
+        /// the same name is filtered out of what the list shows; the command stays in the button, so pressing the button works as before.</summary>
+        static bool NoDouble(object button)
+        {
+            string Name(object o) => (Of(o, "Text") as string ?? "").Replace("\r", "").Replace("\n", " ").Trim();
+            if (!(Of(button, "ItemsView") is ICollectionView list) || !list.CanFilter || list.Filter != null) return false;
+            var own = Name(button); if (own == "" || Each(Of(button, "Items")).Count(i => Name(i) != own) == 0) return false;
+            list.Filter = i => Name(i) != own; return true;
         }
 
         /// <summary>The icon of a button with a list under it (Dimensions).</summary>

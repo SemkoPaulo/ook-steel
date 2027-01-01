@@ -18,8 +18,10 @@ namespace Ook.Steel.Core
         {
             var uidoc = ui.ActiveUIDocument; var doc = uidoc.Document; var start = uidoc.ActiveView;
             int Count(View v) => new FilteredElementCollector(doc, v.Id).OfClass(typeof(Dimension)).GetElementCount();
-            UI.LastDimType.TestPath = Path.Combine(Path.GetTempPath(), "ook-dimtype-test.txt"); File.Delete(UI.LastDimType.TestPath); var types = NodeAnnotations.Types(doc);
-            UI.Msg.Silent = true; Log.Write($"DIMS first run asks: {UI.LastDimType.Of(types) == null}");
+            var types = NodeAnnotations.Types(doc);
+            UI.Msg.Silent = true; NodeViews.Closed(doc);
+            foreach (var t in types) Log.Write($"DIMS type '{t.Name}': rounds to {NodeAnnotations.Rounding(doc, t)} mm, a 1 in the name: {NodeAnnotations.SaysOne(t.Name)}");
+            Log.Write($"DIMS chosen by itself: {NodeAnnotations.BestType(doc, types)?.Name}; the button would use: {(types.Count == 0 ? null : NodeViews.TypeToUse(doc, types).Name)}");
             try
             {
             foreach (var v in uidoc.GetOpenUIViews().Select(o => doc.GetElement(o.ViewId)).OfType<View>().ToList())
@@ -33,7 +35,7 @@ namespace Ook.Steel.Core
                         NodeViews.SetDimensions(doc, offers[Math.Min(1, offers.Count - 2)].Key, null); int two = Count(v);
                         NodeViews.SetDimensions(doc, "", null); int none = Count(v);
                         var res = NodeViews.DimensionsCommand(ui); var used = new FilteredElementCollector(doc, v.Id).OfClass(typeof(Dimension)).Cast<Dimension>().Select(x => x.DimensionType.Name).Distinct().ToList();
-                        Log.Write($"DIMS button: {res}, last type {UI.LastDimType.Of(types)?.Name}, made {Count(v)} of type {string.Join(", ", used)}");
+                        Log.Write($"DIMS button: {res}, type in use {NodeViews.TypeToUse(doc, types).Name}, made {Count(v)} of type {string.Join(", ", used)}");
                         tg.RollBack();
                         Log.Write($"DIMS '{v.Name}': {offers.Count - 1} type(s), first {offers[0].Label}; before {was}, added {one}, other type {two}, removed {none}, rolled back {Count(v)}");
                     }
@@ -41,7 +43,7 @@ namespace Ook.Steel.Core
                 catch (OokException ex) { Log.Write($"DIMS '{v.Name}': {ex.Message}"); }
                 catch (Exception ex) { Log.Write($"DIMS FAIL '{v.Name}': {ex}"); }
             }
-            finally { UI.Msg.Silent = false; File.Delete(UI.LastDimType.TestPath); UI.LastDimType.TestPath = null; }
+            finally { UI.Msg.Silent = false; NodeViews.Closed(doc); }
             uidoc.ActiveView = start;
             return Result.Succeeded;
         }

@@ -1931,7 +1931,6 @@ The new node does not suit the beams at this place. => Der neue Knoten passt nic
 The dimensions are removed => Die Maße sind entfernt
 Standard sizes => Standardmaße
 Changed sizes => Geänderte Maße
-The button Dimensions uses this type until the file is closed. To change it: the arrow under the button. To remove the dimensions, select them in the view and delete them. => Die Schaltfläche Dimensions verwendet diesen Typ, bis die Datei geschlossen wird. Ändern: Pfeil unter der Schaltfläche. Zum Entfernen die Maße in der Ansicht auswählen und löschen.
 Sizes that meet it break another requirement: => Maße, die sie erfüllen, verletzen eine andere Anforderung:
 Each of these changes meets the requirement and breaks no other one: => Jede dieser Änderungen erfüllt die Anforderung und verletzt keine andere:
 A node type: sections, all connections of the node and their sizes. To change all its nodes, open one of them with Edit Node; another connection type for all of them: Replace node… => Ein Knotentyp: Profile, alle Anschlüsse des Knotens und ihre Maße. Um alle seine Knoten zu ändern, öffnen Sie einen davon mit Edit Node; ein anderer Anschlusstyp für alle: Knoten ersetzen…

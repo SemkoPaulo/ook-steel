@@ -592,7 +592,7 @@ namespace Ook.Steel.Core
         public static List<ScheduleOffer> DimensionOffers(Document doc)
         {
             var m = Open(doc); var types = NodeAnnotations.Types(doc); if (types.Count == 0) throw new OokException("The project has no linear dimension type.");
-            var first = (m.Dims ? doc.GetElement(m.DimType) as DimensionType : null)?.Id ?? LastDimType.Of(types)?.Id ?? NodeAnnotations.DefaultType(doc);
+            var first = (m.Dims ? doc.GetElement(m.DimType) as DimensionType : null)?.Id ?? TypeToUse(doc, types).Id;
             return types.OrderBy(t => t.Id == first ? 0 : 1).Select(t => new ScheduleOffer { Key = t.UniqueId, Label = (m.Dims && t.Id == first ? "✓ " : "") + t.Name, Enabled = true })
                 .Concat(new[] { new ScheduleOffer { Key = "", Label = Lang.T("Remove the dimensions of the plugin"), Enabled = m.Dims } }).ToList();
         }
@@ -607,32 +607,35 @@ namespace Ook.Steel.Core
                 old = Annotate(doc, new List<Made> { m }, null);
                 if (t.Commit() != TransactionStatus.Committed) throw new OokException("Revit did not accept the dimensions.");
             }
-            if (m.Dims) { LastDimType.Set(((DimensionType)doc.GetElement(typeKey)).Name); _asked.Add(Key(doc)); }
+            if (m.Dims) _chosen[Key(doc)] = typeKey;
             if (old) Msg.Info(Lang.T(OldBolts), null, owner);
             else if (m.Dims && NodeAnnotations.Made == 0) Msg.Info(Lang.T("There is nothing to dimension in this view: no bolted plates or angles are seen square to it."), null, owner);
             else if (!Flow.Quiet) Msg.Toast(m.Dims ? Lang.T("Dimensions") + ": " + NodeAnnotations.Made + ", " + ((DimensionType)doc.GetElement(typeKey)).Name : Lang.T("The dimensions are removed"));
         }
 
-        /// <summary>Files in which the type was chosen since they were opened.</summary>
-        static readonly HashSet<string> _asked = new HashSet<string>();
+        /// <summary>The dimension type in use in each open file (UniqueId).</summary>
+        static readonly Dictionary<string, string> _chosen = new Dictionary<string, string>();
         static string Key(Document doc) => doc.PathName + "|" + doc.Title;
-        /// <summary>The file is being closed: the next time the type is asked again.</summary>
-        internal static void Closed(Document doc) => _asked.Remove(Key(doc));
+        internal static void Closed(Document doc) => _chosen.Remove(Key(doc));
 
-        /// <summary>Ribbon button "Dimensions" (Pavel 2026-12-23): the type is asked at the first use after every opening of a file (2026-12-25), the last
-        /// one is marked; afterwards the open view is dimensioned at once with the last one.</summary>
+        /// <summary>The type for the button, never asked (Pavel 2027-01-01): the one in use since the file was opened, else the one of the newest view
+        /// of the file that the plugin has dimensioned, else the best of the project.</summary>
+        internal static DimensionType TypeToUse(Document doc, List<DimensionType> types)
+        {
+            DimensionType Of(string key) => types.FirstOrDefault(t => t.UniqueId == key);
+            return (_chosen.TryGetValue(Key(doc), out var k) ? Of(k) : null)
+                ?? AllMade(doc).Where(m => m.Dims).OrderByDescending(m => Ids.Value(m.View.Id)).Select(m => Of(m.DimType)).FirstOrDefault(t => t != null)
+                ?? NodeAnnotations.BestType(doc, types);
+        }
+
+        /// <summary>Ribbon button "Dimensions" (Pavel 2026-12-23): the open view is dimensioned at once; the type is never asked (TypeToUse).</summary>
         public static Result DimensionsCommand(UIApplication uiapp)
         {
             var doc = uiapp.ActiveUIDocument.Document;
             try
             {
                 Open(doc); var types = NodeAnnotations.Types(doc); if (types.Count == 0) throw new OokException("The project has no linear dimension type.");
-                var key = _asked.Contains(Key(doc)) ? LastDimType.Of(types)?.UniqueId : null;
-                if (key == null)
-                {
-                    key = AskType(doc, types); if (key == null) return Result.Cancelled;
-                }
-                SetDimensions(doc, key, null); Redraw(uiapp);
+                SetDimensions(doc, TypeToUse(doc, types).UniqueId, null); Redraw(uiapp);
                 return Result.Succeeded;
             }
             catch (OokException ex) { Msg.Info(Lang.T(ex.Message)); return Result.Cancelled; }
@@ -644,7 +647,7 @@ namespace Ook.Steel.Core
 
         static string AskType(Document doc, List<DimensionType> types)
         {
-            var w = new DimensionTypeWindow(types.Select(t => new ScheduleOffer { Key = t.UniqueId, Label = t.Name, Enabled = true }).ToList(), LastDimType.Of(types)?.UniqueId ?? doc.GetElement(NodeAnnotations.DefaultType(doc))?.UniqueId);
+            var w = new DimensionTypeWindow(types.Select(t => new ScheduleOffer { Key = t.UniqueId, Label = t.Name, Enabled = true }).ToList(), TypeToUse(doc, types).UniqueId);
             return w.ShowDialog() == true ? w.Key : null;
         }
 
@@ -657,7 +660,7 @@ namespace Ook.Steel.Core
             {
                 var types = NodeAnnotations.Types(doc); if (types.Count == 0) throw new OokException("The project has no linear dimension type.");
                 var key = AskType(doc, types); if (key == null) return Result.Cancelled;
-                LastDimType.Set(doc.GetElement(key).Name); _asked.Add(Key(doc));
+                _chosen[Key(doc)] = key;
                 if (Opened(doc) != null) { SetDimensions(doc, key, null); Redraw(uiapp); }
                 return Result.Succeeded;
             }
