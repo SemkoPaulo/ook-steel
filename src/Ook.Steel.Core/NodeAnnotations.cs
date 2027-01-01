@@ -272,6 +272,7 @@ namespace Ook.Steel.Core
         static void Bases(Document doc, Frame f, List<Element> members, List<Element> parts, List<Chain> chains)
         {
             var left = parts.OfType<FamilyInstance>().Where(AnchorFamily.Is).ToList(); if (left.Count == 0) return;
+            var bolts = parts.OfType<FamilyInstance>().Where(e => Probe.IsBolt(e) && !AnchorFamily.Is(e)).ToList();
             var steel = parts.OfType<FamilyInstance>().Where(p => !Probe.IsBolt(p) && !Probe.IsWeld(p)).ToList(); var grouts = parts.Where(IsGrout).ToList();
             foreach (var g in left.GroupBy(b => Dir(b.GetTransform().BasisZ)).ToList())
             {
@@ -319,8 +320,22 @@ namespace Ook.Steel.Core
                         if (plan && faces != null) chains.Add(new Chain { Spots = faces, Vertical = vertical, Mid = mid, Rank = 1, High = !vertical, From = from });
                     }
                     if (!side) return;
-                    // from the side: thickness of the plate and of the grout under it
+                    // from the side: thickness of the plate and of the grout under it, above them the heights of ribs, traverses and chairs (Pavel 2027-01-01)
                     var high = body.Where(Probe.IsPlate).Concat(new[] { grout }).Where(e => e != null).SelectMany(e => Flat(e, f.Y, f.Py)).ToList();
+                    // a part with bolts of its own has a chain with these bolts already
+                    bool Bolted(FamilyInstance e) => bolts.Any(b => Goes(b, b.GetTransform().BasisZ.Normalize(), e));
+                    if (body.All(Probe.IsPlate))
+                    {
+                        var joined = new List<Element>(body); var others = steel.Where(e => Probe.IsPlate(e) && !body.Contains(e)).ToList();
+                        for (bool more = true; more;)
+                        {
+                            var next = others.Where(e => { var x = All(new List<Element> { e }); return joined.Any(q => Near(x, All(new List<Element> { q }), 5)); }).ToList();
+                            more = next.Count > 0; joined.AddRange(next); others = others.Except(next).ToList();
+                        }
+                        foreach (var e in joined.Skip(body.Count).OfType<FamilyInstance>().Where(e => !Bolted(e)))
+                            high.AddRange(Flat(e, f.Y, f.Py).Where(q => q.At > mx[2] + U.Ft(1)));       // not the shear key under the plate
+                    }
+                    else foreach (var e in body.OfType<FamilyInstance>().Where(e => !Bolted(e))) high.AddRange(Flat(e, f.Y, f.Py));
                     if (high.Count > 1) { var t = Apart(high); if (t.Count > 1) chains.Add(new Chain { Spots = t, Vertical = true, Mid = (mn[1] + mx[1]) / 2, Rank = 0, High = true }); }
                 }
 
