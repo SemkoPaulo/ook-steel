@@ -101,7 +101,7 @@ static class Program
             // every shape of the plate with 4 and 8 anchors: the usual one follows the number of anchors, a chosen one stays
             if (fields.Any(f => f.Key == "psh")) foreach (bool n8 in new[] { false, true }) foreach (var sh in new[] { "" }.Concat(Builder.Shapes))
             {
-                var v = new ParamSet(p); v.Set("n8", n8); var free = new HashSet<string>(all); if (sh != "") { v["psh"] = sh; free.Remove("psh"); } var r = auto.Solve(new ParamSet(p), v, free); string id = $" {(n8 ? 8 : 4)} {(sh == "" ? "auto" : sh)}";
+                var v = new ParamSet(p); v.Set("n8", n8); var free = new HashSet<string>(fields.Where(f => f.Kind == FieldKind.Number || f.Key == "psh" || f.Key == "tr").Select(f => f.Key)); if (sh != "") { v["psh"] = sh; free.Remove("psh"); } var r = auto.Solve(new ParamSet(p), v, free); string id = $" {(n8 ? 8 : 4)} {(sh == "" ? "auto" : sh)}";
                 if (r.S("psh") != (sh == "" ? n8 ? "Round" : "Square" : sh)) { wrong++; Console.WriteLine($"{code} {name}{id}: BAD shape {r.S("psh")}"); }
                 var e = BaseRules.Evaluate(code, b, r).Where(z => z.Level >= Severity.Warning).ToList(); if (!e.Any(z => z.Level >= Severity.Error)) Look(id, r);   // eight anchors round a thin tube: the plugin refuses them
                 if (e.Count > 0) Console.WriteLine($"{code} {name}{id}: " + string.Join(" | ", e.Select(z => z.Level + " " + z.Text)));

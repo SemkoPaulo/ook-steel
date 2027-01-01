@@ -136,15 +136,14 @@ namespace Ook.Steel.ColumnBase
                     p.Set("ax", Math.Max(80, Math.Floor((H - 2 * c.Tf - 2 * (kf + w + 3)) / 10) * 10)); p.Set("ay", Math.Max(apart, C5(c.Tw + 2 * (kf + w + 3)))); p.Set("oy", Math.Max(lap, C5(p.D("ay") / 2 + edge - B / 2)));
                     break;
                 case "B3":
-                    if (c.S == Shape.O) { double s = Math.Max(apart, C5((H + 2 * near) / Math.Sqrt(2))); p.Set("ax", s); p.Set("ay", s); }
+                    if (c.S == Shape.O) { double s = Math.Max(apart, C5((H + 2 * near) / Math.Sqrt(2))); while (cast && Gap(c, s / 2, s / 2, w) < kf + 3) s += 5; p.Set("ax", s); p.Set("ay", s); }
                     else { p.Set("ax", Math.Max(six, C5(H + 2 * near))); p.Set("ay", Math.Max(apart, U.Ceil5(0.6 * B))); }
                     Cover(); break;
                 case "B4": case "B5":
                     p.Set("nr", H > 500 && B >= 280 ? 3 : 2); p.Set("n8", (c.S == Shape.O || c.S == Shape.Q) && H > 250);
                     if (c.S == Shape.O)
                     {
-                        double s = H + 2 * near, step = Math.PI / (p.B("n8") ? 8 : 4), half = code == "B5" ? 2 * (tr / 2 + kr + w + 3) / Math.Sin(step) : 0;
-                        p.Set("ax", C5(Math.Max(Math.Max(s, six / Math.Sin(step)), half))); p["psh"] = Builder.UsualShape(p);
+                        p["psh"] = Builder.UsualShape(p); p.Set("ax", Ring(code, c, p));
                     }
                     else
                     {
@@ -153,7 +152,7 @@ namespace Ook.Steel.ColumnBase
                         else p.Set("ay", Math.Max((p.I("nr") - 1) * Math.Max(row, p.I("nr") == 2 ? apart : 0), C5(0.6 * B)));
                     }
                     // the ribs reach to the plate edge: thick enough for their width (14·t)
-                    if (code == "B5") { double wide = (c.S == Shape.O ? Size(code, b, p, true) : Math.Max(Size(code, b, p, true), H + 2 * (near + edge))) / 2 - H / 2 - 10; if (wide > 14 * tr) p["tr"] = Plate(wide / 14); }
+                    if (code == "B5") { double wide = (c.S == Shape.O ? Size(code, b, p, true) : Math.Max(Size(code, b, p, true), H + 2 * (near + edge))) / 2 - H / 2 - 10; if (wide > 14 * tr) { p["tr"] = Plate(wide / 14); if (c.S == Shape.O) p.Set("ax", Ring(code, c, p)); } }
                     p.Set("hr", Math.Max(120, U.Ceil5(h * 0.6) > 300 ? 300 : Math.Ceiling(h * 0.6 / 10) * 10)); Cover(); break;
                 case "B6":
                     p["tv"] = Plate(Math.Max(10, h <= 300 ? 12 : 16)); p.Set("hv", Math.Max(200, Math.Min(400, Math.Ceiling(h * 0.8 / 10) * 10))); p.Set("hr", Math.Max(120, Math.Round(p.D("hv") * 0.6 / 10) * 10));
@@ -212,6 +211,33 @@ namespace Ook.Steel.ColumnBase
             p.Set("keyh", p.D("gth") + 100); p["keyt"] = "12"; if (g) { double kw = KeyWidth(code, c, p); p.Set("keyw", kw); if (kw < 48) p["keyt"] = "10"; } if (Angled(code)) p["face"] = b.Side0 ?? b.Sides[0];
             Evaluate(code, b, p); return p;
         }
+        /// <summary>Usual distance from an anchor to the plate edge.</summary>
+        static double UsualEdge(Builder x) => C5(1.5 * Math.Max(C5(1.5 * x.Hole), C5(x.Washer + 3)));
+        /// <summary>Usual circle of the anchors round a tube (B4, B5) for the anchors and ribs that are chosen: clear of the column and the ribs, anchors 6d apart, their lower plates
+        /// clear of each other. Eight need a much larger circle than four.</summary>
+        static double Ring(string code, Sec c, ParamSet p)
+        {
+            var x = new Builder(code, c, p); double w = x.Washer, step = Math.PI / x.Count, res = Math.Max(c.H + 2 * C5(w + x.Kf + 5), C5(6 * x.Dia) / Math.Sin(step)), end = x.An.End;
+            if (code == "B5") res = Math.Max(res, 2 * (p.D("tr") / 2 + x.Kr + w + 3) / Math.Sin(step));
+            if (x.Kind == AnchorKind.Plate) res = Math.Max(res, x.Count == 8 ? 2 * ((end / 2 + 2.6 / Math.Cos(step)) / Math.Tan(step) + end / 2) : (end + 5) * Math.Sqrt(2));
+            res = C5(res); if (!x.Drilled) while (Gap(c, res / 2 * Math.Cos(step), res / 2 * Math.Sin(step), w) < x.Kf + 3) res += 5;
+            return res;
+        }
+        /// <summary>From a round tube to a square washer (half side w) beside it: with the anchor on a diagonal its corner comes closest.</summary>
+        static double Gap(Sec c, double x, double y, double w) => Math.Sqrt(Math.Pow(Math.Max(Math.Abs(x) - w, 0), 2) + Math.Pow(Math.Max(Math.Abs(y) - w, 0), 2)) - c.H / 2;
+        /// <summary>Usual rib of B5 at a tube: by the wall, and thick enough for its width up to the plate edge (14·t).</summary>
+        static string RingRib(Builder x, Sec c, ParamSet p) => Plate(Math.Max(Math.Max(c.Tw, c.D <= 150 ? 10 : c.D <= 300 ? 12 : 15), ((p.D("ax") * x.CircleK + 2 * p.D("ex")) / 2 - c.H / 2 - 10) / 14));
+        /// <summary>Usual depth of the anchors on a circle: as elsewhere, more where they stand closer than 8d.</summary>
+        static double RingDepth(string code, Sec c, ParamSet p)
+        {
+            var x = new Builder(code, c, p); double res = AnchorRules.Depth(x.Kind, x.Dia); if (x.Drilled) return res;
+            return Math.Max(Math.Max(300, res), p.D("ax") * Math.Sin(Math.PI / x.Count) < 8 * x.Dia - 1e-6 ? 20 * x.Dia : 0);
+        }
+        /// <summary>Usual e1 on a circle: the plate covers the column and its diameter is a whole 5 mm.</summary>
+        static double RingEdge(string code, Sec c, ParamSet p)
+        {
+            var x = new Builder(code, c, p); double ring = p.D("ax") * x.CircleK, lap = Math.Max(20, C5(x.Kf + 10)), size = Math.Max(ring + 2 * UsualEdge(x), c.H + 2 * lap); return Math.Round((C5(size - 0.01) - ring) / 2, 2);
+        }
         /// <summary>V6: gap between the face of the post and the edge of the slab in the model; null: no slab found.</summary>
         static double? GapNow(BaseData b, string side) => double.IsNaN(b.SlabEdge) || side == null ? (double?)null : Math.Round(b.SlabEdge - (Math.Abs(b.YawOf(side) % 180) < 1 ? b.C.H : b.C.B) / 2, 1);
         /// <summary>Width of the shear key: 0.4 of the column depth, 80 to 160, less where the anchors stand close (B2, H sections in B1).</summary>
@@ -248,7 +274,7 @@ namespace Ook.Steel.ColumnBase
                 L.Add(FieldDef.Size("Base plate", "bl", "Plate length", "L", null, mx == 'A' ? new[] { "ex", "ax" } : new[] { "ox" }));
                 if (c.S == Shape.O && (code == "B4" || code == "B5")) { var sh = Pick("Base plate", "psh", "Plate shape", Builder.Shapes.ToList()); sh.Follow = Builder.UsualShape; sh.Redraw = true; }
                 if (!circle) L.Add(FieldDef.Size("Base plate", "bw", "Plate width", "W", null, my == 'C' ? new[] { "oy" } : code == "B7" ? new[] { "ey" } : new[] { "ey", "ay" }));
-                if (mx == 'A') F("Base plate", "ex", "Anchor to the plate end", "e1"); else F("Base plate", "ox", "Plate beyond the column, along", "c1");
+                if (mx == 'A') { F("Base plate", "ex", "Anchor to the plate end", "e1"); if (circle && code != "B7") L[L.Count - 1].Follow = p => U.F(RingEdge(code, c, p)); } else F("Base plate", "ox", "Plate beyond the column, along", "c1");
                 if (!circle) { if (my == 'A') F("Base plate", "ey", "Anchor to the plate side", "e2"); else F("Base plate", "oy", "Plate beyond the column, across", "c2"); }
                 if (any) { F("Base plate", "shx", "Plate shifted along the column depth"); F("Base plate", "shy", "Plate shifted across"); }
             }
@@ -261,11 +287,11 @@ namespace Ook.Steel.ColumnBase
                 if (Angled(code)) { Count("Anchors", "na", "Anchors in one angle"); if (code == "V3") L[L.Count - 1].Follow = p => p.B("one") ? One("na") : null; F("Anchors", "ay", "Anchor spacing", "s2"); if (code != "V6" || !q) F("Anchors", "ga", "Anchor to the post", "a1"); else F("Anchors", "gt", "Anchor line from the post side", "a1"); if (code == "V6" && q) F("Anchors", "ea", "Anchor to the end of the angle", "e1"); }
                 else
                 {
-                    if (mx == 'A') F("Anchors", "ax", circle ? code == "B7" ? "Anchor spacing along" : "Circle of the anchors" : "Anchor spacing along", "s1"); else if (code == "B2") F("Anchors", "ax", "Anchor spacing along", "s1");
+                    if (mx == 'A') { F("Anchors", "ax", circle ? code == "B7" ? "Anchor spacing along" : "Circle of the anchors" : "Anchor spacing along", "s1"); if (circle && code != "B7") L[L.Count - 1].Follow = p => U.F(Ring(code, c, p)); } else if (code == "B2") F("Anchors", "ax", "Anchor spacing along", "s1");
                     if (!circle && (my == 'A' && !(q && code == "B7") || i && (code == "B1" || code == "B2"))) F("Anchors", "ay", code == "B7" ? "Anchor spacing in a chair" : "Anchor spacing across", "s2").Needs = code == "B5" && q ? new[] { "!n8" } : null;
                     if (code == "B5" && q) F("Anchors", "ap", "Spacing of a pair of anchors", "s3", "n8");
                 }
-                F("Anchors", "hef", "Anchor depth in concrete", "h"); Tick("Anchors", "lock", "Second nut (lock nut)"); if (plate) Tick("Anchors", "lev", "Levelling nut under the plate", "grout"); Info("Anchors", "info_anc", "Anchor length");
+                F("Anchors", "hef", "Anchor depth in concrete", "h"); if (circle && code != "B7") L[L.Count - 1].Follow = p => U.F(RingDepth(code, c, p)); Tick("Anchors", "lock", "Second nut (lock nut)"); if (plate) Tick("Anchors", "lev", "Levelling nut under the plate", "grout"); Info("Anchors", "info_anc", "Anchor length");
             }
             if (Angled(code))
             {
@@ -281,7 +307,7 @@ namespace Ook.Steel.ColumnBase
                 if (code == "V5" || code == "V6" && c.Open) { Count("Bolts", "rows", "Bolt rows"); F("Bolts", "pz", "Bolt pitch, upright", "p1"); }
                 if (q && code != "V6" || code == "V5" || q) Count("Bolts", "nb", "Bolts in a row"); if (i || q || code == "V5") F("Bolts", "pb", "Bolt pitch, across", "p2"); if (c.S == Shape.U && code != "V5") F("Bolts", "gb", "Bolts to the web", "e3"); Info("Bolts", "info_boltL", "Bolt length");
             }
-            if (code == "B5") { Pick("Ribs", "tr", "Rib thickness", Thick, "tr"); F("Ribs", "hr", "Rib length (upright)", "hr"); }
+            if (code == "B5") { Pick("Ribs", "tr", "Rib thickness", Thick, "tr"); if (circle) L[L.Count - 1].Follow = p => RingRib(new Builder(code, c, p), c, p); F("Ribs", "hr", "Rib length (upright)", "hr"); }
             if (code == "B6") { Pick("Traverses", "tv", "Traverse thickness", Thick, "tv"); F("Traverses", "hv", "Traverse width (upright)", "hv"); Pick("Traverses", "tr", "Rib thickness", Thick, "tr"); F("Traverses", "hr", "Rib length (upright)", "hr"); F("Traverses", "rx", "Anchor to the rib", "r"); }
             if (code == "B7") { Pick("Chairs", "tch", "Chair plate thickness", Thick, "tch"); Pick("Chairs", "tr", "Rib thickness", Thick, "tr"); F("Chairs", "hr", "Rib length (upright)", "hr"); F("Chairs", "rx", "Anchor to the rib", "r"); }
             if (plate) { Tick("Grout", "grout", "Grout under the plate"); F("Grout", "gth", "Grout thickness", "g1", "grout"); }
@@ -355,7 +381,7 @@ namespace Ook.Steel.ColumnBase
                 }
                 if (bp != null)
                 {
-                    double most = code == "B7" ? 1e9 : l.Anchors.Min(k => (code == "V5" ? c.Clear(k.P.X, k.P.Y) : c.Clear(k.P.X, k.P.Y) - kf)); string what = code == "V5" ? "the post" : welds ? "the column and its weld" : "the column";
+                    double most = code == "B7" ? 1e9 : l.Anchors.Min(k => c.S == Shape.O && !x.Drilled && code != "V5" ? Gap(c, k.P.X, k.P.Y, w) + w - kf : code == "V5" ? c.Clear(k.P.X, k.P.Y) : c.Clear(k.P.X, k.P.Y) - kf); string what = code == "V5" ? "the post" : welds ? "the column and its weld" : "the column";
                     if (code != "B7") Rule(most >= w + 2 - 1e-6, Severity.Error, $"Washer clear of {what}: {U.F(Math.Round(most, 2))} ≥ {U.F(w + 2)}");
                     var up = l.Plates.Where(k => k.Upright && k.Host == "base" && !k.Id.StartsWith("key", StringComparison.Ordinal)).ToList();
                     if (up.Count > 0)
