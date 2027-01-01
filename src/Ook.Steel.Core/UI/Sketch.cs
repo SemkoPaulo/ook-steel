@@ -202,7 +202,7 @@ namespace Ook.Steel.Core.UI
             return this;
         }
         readonly List<(double x, double y, string text, Ink3 ink, bool bold)> _captions = new List<(double, double, string, Ink3, bool)>();
-        /// <summary>Words centred on a point (SidePlan: the names of the sides). For pictures without counted rows and widening.</summary>
+        /// <summary>Words centred on a point (SidePlan: the names of the sides).</summary>
         public Sketch Caption(double x, double y, string text, Ink3 ink, bool bold) { _captions.Add((x, y, text, ink, bold)); return this; }
         /// <summary>Plain text note (e.g. "n rows").</summary>
         public Sketch Note(double x, double y, string text)
@@ -290,7 +290,7 @@ namespace Ook.Steel.Core.UI
             }
             if (redo.Count == 0 && !bare) return this;
             var fresh = new Sketch { _fixed = _fixed, _wide = _wide, _fx0 = _fx0, _fx1 = _fx1, _fy0 = _fy0, _fy1 = _fy1 };
-            fresh._items.AddRange(items); fresh._dims.AddRange(dims);
+            fresh._items.AddRange(items); fresh._dims.AddRange(dims); fresh._captions.AddRange(_captions);
             foreach (var (g, n) in redo) fresh.DrawGroup(g, n);
             if (bare)
             {
@@ -333,7 +333,7 @@ namespace Ook.Steel.Core.UI
             if (_wide == null) return this; if (_laid != null && _laidOf == _items.Count + _dims.Count) return _laid;
             double lo = _wide[0], hi = _wide[1], add = _wide[2], rigid = _wide[3], k = _wide[4], end = _wide[5], dx = _wide[6];
             double X(double x) => x <= lo ? x : x < hi ? x + add * (x - lo) / (hi - lo) : x <= rigid ? x + add : rigid + add + (x - rigid) * k;
-            var res = new Sketch { _fixed = _fixed, OneImage = OneImage };
+            var res = new Sketch { _fixed = _fixed, OneImage = OneImage }; res._captions.AddRange(_captions.Select(t => (X(t.x) + dx, t.y, t.text, t.ink, t.bold)));
             foreach (var i in _items)
             {
                 var n = new Item { Kind = i.Kind, Y1 = i.Y1, Y2 = i.Y2, R = i.R, Sw = i.Sw, C = i.C, FillC = i.FillC, Fill = i.Fill, Dashed = i.Dashed, Member = i.Member, FillA = i.FillA, Plate = i.Plate };
