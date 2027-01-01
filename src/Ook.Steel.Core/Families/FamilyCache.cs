@@ -35,7 +35,7 @@ namespace Ook.Steel.Core.Families
             var round = RoundPlateFamily.PathOf(RoundPlateFamily.Prefix); yield return (round, a => RoundPlateFamily.Build(a, round, 0));
             foreach (bool drilled in new[] { false, true })
                 foreach (int d in drilled ? new[] { 12, 16, 20, 24 } : new[] { 16, 20, 24, 30, 36, 42 }) { var p = AnchorFamily.PathOf(d, drilled); yield return (p, a => AnchorFamily.Build(a, p, d, drilled)); }
-            foreach (int scale in new[] { 5, 10, 20, 50, 100 }) foreach (bool site in new[] { false, true }) yield return (WeldLineFamily.CachePath(WeldLineFamily.Name(scale, site)), a => WeldLineFamily.Make(a, scale, site));
+            foreach (int scale in new[] { 5, 10, 15, 20, 50, 100 }) foreach (bool site in new[] { false, true }) yield return (WeldLineFamily.CachePath(WeldLineFamily.Name(scale, site)), a => WeldLineFamily.Make(a, scale, site));
         }
 
         /// <summary>The folder of the built families of this Revit version, ...\v3\2027, and the same families in the plugin, families\v3.</summary>

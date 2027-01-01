@@ -77,6 +77,9 @@ namespace Ook.Steel.Core.Families
         /// There a family that is not ready yet goes from the family editor straight into the project, no file is saved and none is kept.</summary>
         static bool Direct => typeof(Document).Assembly.GetName().Version.Major >= 27;
 
+        /// <summary>Developer command "NoFiles on": ready families are not used, so that a test sees every family go in from the editor.</summary>
+        internal static bool NoFiles;
+
         static Document _into; static Family _loaded; static string _name;
 
         /// <summary>The family built and loaded without a file, or null: then it is saved and loaded as in the older versions.</summary>
@@ -96,6 +99,8 @@ namespace Ook.Steel.Core.Families
                 Directory.CreateDirectory(Path.GetDirectoryName(path)); fd.SaveAs(path, new SaveAsOptions { OverwriteExistingFile = true, MaximumBackups = 1 });
                 Log.Write("Family saved to " + path); return;
             }
+            // a family begun from a Revit template is called "Family1" until it is saved and could overwrite one of that name in the project
+            if (string.IsNullOrEmpty(fd.PathName)) throw new OokException("the family has no name yet");
             var f = fd.LoadFamily(_into, new AsBuilt());
             if (f.Name != _name) using (var t = new Transaction(_into, "Name of the family")) { t.Start(); f.Name = _name; if (t.Commit() != TransactionStatus.Committed) throw new OokException("Revit did not accept the name of the family."); }
             _loaded = f;
@@ -113,7 +118,7 @@ namespace Ook.Steel.Core.Families
         {
             while (true)
             {
-                bool kept = File.Exists(path);
+                bool kept = !NoFiles && File.Exists(path);
                 if (!kept && Direct && BuiltInto(doc, path, build) is Family at) return at;
                 if (!kept) build();
                 try

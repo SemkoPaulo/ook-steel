@@ -84,7 +84,7 @@ namespace Ook.Steel.Core
             _init = true;
             Log.SetFolder(folder);
             Installation.RemoveRetired(folder);
-            ArgCommands["FixTest"] = FixTest.Run; Commands["Edit"] = Flow.Edit; Commands["SelectNode"] = Flow.SelectNode; Commands["TypesTest"] = TypesTest.Run;
+            ArgCommands["FixTest"] = FixTest.Run; ArgCommands["NoFiles"] = (ui, a) => { Families.FamilyService.NoFiles = a == "on"; Log.Write("NoFiles " + a); }; Commands["Edit"] = Flow.Edit; Commands["SelectNode"] = Flow.SelectNode; Commands["TypesTest"] = TypesTest.Run;
             Commands["SelfTest"] = SelfTest.Run;
             Commands["Watch"] = ui => Result.Succeeded; // the watcher starts in Run for every command
             Commands["SelfTestFile"] = ui => { SelfTest.IgnoreSelection = true; try { return SelfTest.Run(ui, false); } finally { SelfTest.IgnoreSelection = false; } };
