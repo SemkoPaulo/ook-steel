@@ -855,3 +855,9 @@ NOT run: v128 in Revit 2022 with a model (only BreakLineFix), 2023–2026; panel
 - In a plan without section marks the chains stand 13 mm from the base, else outside the picture as in other views.
 - All views: a section that is as high as it is wide gets both sizes (before, the second one was taken for a repetition).
 - First run in Revit 2027, 1 Jan 15:36 (7 bases, `NodeViewsShot 1 samples=…`): nothing refused, Node 4 A as on his drawing. Corrected after the pictures, second run pending: two half chains in B7 and V2 (`Dir` wrote −0 and 0 as different texts, so anchors of both sides were two groups; holds for bolts of all nodes); number width from the real font and rounding of the type (55 mm at 1:10 now fits between its marks); neighbouring numbers on the outer line are pushed apart; from the side the anchor line starts at the top of the anchor; thickness of the uprights of V5 stands at the left with the column size.
+
+## Cards of beam to beam follow the members (1 Jan 2027, Pavel: "превью же4 не меняется если балка наклонена")
+
+- `JointCards.Variant` builds the name of the picture: type, `.two`, `.skew` / `.turn` (angle in plan), `.up` / `.down` (slope). Types that take such beams are listed once, in `JointRules.Slanting` (G1, G4, G8), and every one of them has all pictures. Members that lie on each other use `.slope` (the lower one is a rafter).
+- Check after a change of cards or of the slope rules: `JointCheck cards out.html`. It draws every picture and compares the chosen one with the real angles of all test joints; it also tells which beam to column types have one picture only.
+- `BeamBeamTest` writes the card of every joint into the log.
