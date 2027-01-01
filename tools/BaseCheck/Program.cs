@@ -91,6 +91,13 @@ static class Program
                 double to = Math.Min(hi, s0 + 200); var v = new ParamSet(p); v.Set(f.Key, to); var r = auto.Solve(new ParamSet(p), v, free); if (Math.Abs(r.D(f.Key) - to) > 0.06) { wrong++; Console.WriteLine($"{code} {name} {f.Key}: BAD {to} typed, {r.D(f.Key)} comes out"); }
                 var two = new ParamSet(p); foreach (var g in fields.Where(g => g.Kind == FieldKind.Number && g.Inner == null)) two.Set(g.Key, Math.Round(p.D(g.Key), 2)); BaseRules.Evaluate(code, b, two); if (Math.Abs(two.D(f.Key) - s0) > 0.005) { wrong++; Console.WriteLine($"{code} {name} {f.Key}: BAD {s0} becomes {two.D(f.Key)} when its parts are rounded"); }
             }
+            // any number typed 10 larger: the sizes shown with two decimals give the same plate when the connection is opened again
+            foreach (var g in fields.Where(g => g.Kind == FieldKind.Number && g.Inner == null && !g.Count && g.Applies(fields, p)))
+            {
+                var v = new ParamSet(p); v.Set(g.Key, Math.Round(p.D(g.Key)) + 10); var free = new HashSet<string>(all); free.Remove(g.Key); var r = auto.Solve(new ParamSet(p), v, free); BaseRules.Evaluate(code, b, r);
+                var two = new ParamSet(r); foreach (var k in fields.Where(k => k.Kind == FieldKind.Number && k.Inner == null)) two.Set(k.Key, Math.Round(r.D(k.Key), 2)); BaseRules.Evaluate(code, b, two);
+                foreach (var f in fields.Where(f => f.Inner != null)) if (Math.Abs(two.D(f.Key) - r.D(f.Key)) > 0.0051) { wrong++; Console.WriteLine($"{code} {name} {g.Key}+10: BAD {f.Key} {r.D(f.Key)} becomes {two.D(f.Key)} when opened again"); }
+            }
             // every side; V3 also with one angle, through the same solver as the window
             if (code == "V3" || code == "V4" || code == "V6") foreach (var side in b.Plan().Names)
             {

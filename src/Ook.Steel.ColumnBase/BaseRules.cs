@@ -199,7 +199,8 @@ namespace Ook.Steel.ColumnBase
             if (HasBase(code) || code == "V1")
             {
                 var (mx, my) = Builder.Modes(code, c.S); bool circle = new Builder(code, c, p).Circle; double pl = Size(code, b, p, true), pw = Size(code, b, p, false);
-                string kl = mx == 'A' ? "ex" : "ox", kw5 = my == 'A' ? "ey" : "oy"; p.Set(kl, Math.Round(p.D(kl) + (C5(pl - 0.01) - pl) / 2, 3)); if (!circle) p.Set(kw5, Math.Round(p.D(kw5) + (C5(pw - 0.01) - pw) / 2, 3));
+                string kl = mx == 'A' ? "ex" : "ox", kw5 = my == 'A' ? "ey" : "oy"; p.Set(kl, Math.Round(p.D(kl) + (C5(pl - 0.01) - pl) / 2, circle ? 2 : 3));   // a circle: as the window shows it, the length is rounded after it
+                if (!circle) p.Set(kw5, Math.Round(p.D(kw5) + (C5(pw - 0.01) - pw) / 2, 3));
             }
             var ly = new Builder(code, c, With(p, "hef", hef)).Make(); double near2 = Spacing(ly); if (cast && near2 < 8 * d - 1e-6) hef = Math.Max(hef, 20 * d);
             p.Set("hef", hef);
