@@ -14,9 +14,12 @@ namespace Ook.Steel.Core
     {
         /// <summary>Developer command "DimsTest": the menu "Add dimensions" on the made views of the model, opened one after another: added, added
         /// again with another type (no doubles), removed. Rolled back.</summary>
-        public static Result Dims(UIApplication ui)
+        public static Result Dims(UIApplication ui) => Dims(ui, null);
+
+        /// <summary>"DimsTest Node 4 A": only this view; it is opened when it is closed, and a picture "dims" is made.</summary>
+        public static Result Dims(UIApplication ui, string only)
         {
-            var uidoc = ui.ActiveUIDocument; var doc = uidoc.Document; var start = uidoc.ActiveView;
+            var uidoc = ui.ActiveUIDocument; var doc = uidoc.Document; var start = uidoc.ActiveView; var open = uidoc.GetOpenUIViews().Select(o => o.ViewId).ToList();
             int Count(View v) => new FilteredElementCollector(doc, v.Id).OfClass(typeof(Dimension)).GetElementCount();
             var types = NodeAnnotations.Types(doc);
             UI.Msg.Silent = true; NodeViews.Closed(doc);
@@ -24,7 +27,7 @@ namespace Ook.Steel.Core
             Log.Write($"DIMS chosen by itself: {NodeAnnotations.BestType(doc, types)?.Name}; the button would use: {(types.Count == 0 ? null : NodeViews.TypeToUse(doc, types).Name)}");
             try
             {
-            foreach (var v in uidoc.GetOpenUIViews().Select(o => doc.GetElement(o.ViewId)).OfType<View>().ToList())
+            foreach (var v in (only == null ? uidoc.GetOpenUIViews().Select(o => doc.GetElement(o.ViewId)).OfType<View>() : new FilteredElementCollector(doc).OfClass(typeof(View)).Cast<View>().Where(x => !x.IsTemplate && x.Name == only)).ToList())
                 try
                 {
                     uidoc.ActiveView = v; var offers = NodeViews.DimensionOffers(doc); int was = Count(v);
@@ -36,6 +39,12 @@ namespace Ook.Steel.Core
                         NodeViews.SetDimensions(doc, "", null); int none = Count(v);
                         var res = NodeViews.DimensionsCommand(ui); var used = new FilteredElementCollector(doc, v.Id).OfClass(typeof(Dimension)).Cast<Dimension>().Select(x => x.DimensionType.Name).Distinct().ToList();
                         Log.Write($"DIMS button: {res}, type in use {NodeViews.TypeToUse(doc, types).Name}, made {Count(v)} of type {string.Join(", ", used)}");
+                        if (only != null)
+                        {
+                            var dir = Path.Combine(Path.GetDirectoryName(Log.PathName), "nodeviews"); Directory.CreateDirectory(dir); foreach (var old in Directory.GetFiles(dir, "dims*.png")) File.Delete(old);
+                            var opt = new ImageExportOptions { ExportRange = ExportRange.SetOfViews, FilePath = Path.Combine(dir, "dims"), HLRandWFViewsFileType = ImageFileType.PNG, ShadowViewsFileType = ImageFileType.PNG, ZoomType = ZoomFitType.FitToPage, PixelSize = 1600 };
+                            opt.SetViewsAndSheets(new List<ElementId> { v.Id }); doc.ExportImage(opt); foreach (var made in Directory.GetFiles(dir, "dims*.png")) if (Path.GetFileName(made) != "dims.png") { File.Move(made, Path.Combine(dir, "dims.png")); break; }
+                        }
                         tg.RollBack();
                         Log.Write($"DIMS '{v.Name}': {offers.Count - 1} type(s), first {offers[0].Label}; before {was}, added {one}, other type {two}, removed {none}, rolled back {Count(v)}");
                     }
@@ -45,6 +54,7 @@ namespace Ook.Steel.Core
             }
             finally { UI.Msg.Silent = false; NodeViews.Closed(doc); }
             uidoc.ActiveView = start;
+            if (only != null) foreach (var o in uidoc.GetOpenUIViews().Where(o => !open.Contains(o.ViewId)).ToList()) o.Close();
             return Result.Succeeded;
         }
 
@@ -100,11 +110,15 @@ namespace Ook.Steel.Core
                 {
                     Families.WeldLineFamily.Ensure(doc, 10); NodeAnnotations.Ensure(doc); ShopParams.Ensure(doc); int k = 0;
                     var recs = Recs(); if (recs.Count == 0) { SelfTest.Samples(ui, n); recs = Recs(); rebuild = false; }
+                    // "samples=B4_round_tube,V5": the samples of the test model with these names instead of the last connections
+                    var pick = arg.Split(' ').FirstOrDefault(x => x.StartsWith("samples=", StringComparison.Ordinal))?.Substring(8).Replace('_', ' ').Split(',');
+                    string Sample(ConnectionRecord c) => doc.GetElement(c.Members[0]).get_Parameter(BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)?.AsString() ?? "";
+                    if (pick != null) { recs = pick.Select(x => recs.FirstOrDefault(c => Sample(c).StartsWith("Ook sample " + x, StringComparison.Ordinal))).Where(c => c != null).ToList(); n = recs.Count; Log.Write($"SHOT samples found: {n} of {pick.Length}"); }
                     foreach (var was in recs.Take(n))
                     {
                         var rec = was;
                         if (rebuild) try { rec = Flow.Run(doc, Registry.Types[was.Kind], was.Members.Select(doc.GetElement).ToList(), new ParamSet(was.Params), was, "rebuild"); } catch (Exception ex) { Log.Write("SHOT not rebuilt: " + ex.Message); }
-                        k++; var src = NodeViews.SourceOf(doc, rec.Parts.Select(doc.GetElement).Where(e => e != null), null);
+                        k++; if (pick != null) Log.Write($"SHOT {k} = {Sample(rec)}"); var src = NodeViews.SourceOf(doc, rec.Parts.Select(doc.GetElement).Where(e => e != null), null);
                         var o = new NodeViewOptions { Name = "OOK SHOT " + k, Scale = 10, Sides = new List<string> { "Front", "Right", "Top" }, View3D = true, Rotate = true, Dims = true, DimType = NodeAnnotations.DefaultType(doc) };
                         NodeViews.Outcome res;
                         using (var t = new Transaction(doc, "displaced view"))
