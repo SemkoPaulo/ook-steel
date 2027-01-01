@@ -154,8 +154,21 @@ namespace Ook.Steel.Core
         }
 
         /// <summary>A place on the drawing that a dimension can hold on to.</summary>
-        class Spot { public double At; public Reference Ref; }
-        class Chain { public List<Spot> Spots; public bool Vertical; public double Mid; public int Rank; public string Key => (Vertical ? "v" : "h") + string.Join(";", Spots.Select(s => Math.Round(U.Mm(s.At)))); }
+        class Spot
+        {
+            public double At; public Reference Ref;
+            /// <summary>Without a reference (round plates and tubes, anchors turned to the axis of a tube): a short thin line is drawn here, across the dimension.</summary>
+            public double Across;
+        }
+        class Chain
+        {
+            public List<Spot> Spots; public bool Vertical; public double Mid; public int Rank;
+            /// <summary>Side of the picture: right or top, left or bottom; null: the side where the part is.</summary>
+            public bool? High;
+            /// <summary>Plan of a base: the row begins at this outline instead of the edge of the picture.</summary>
+            public double[] From;
+            public string Key => (Vertical ? "v" : "h") + string.Join(";", Spots.Select(s => Math.Round(U.Mm(s.At))));
+        }
 
         static void Dimensions(Document doc, Frame f, List<Element> members, List<Element> parts, ElementId typeId, List<Element> made)
         {
@@ -165,8 +178,9 @@ namespace Ook.Steel.Core
             // dimensions stand outside the crop: the crop of annotations would cut them off
             var crop = f.V.get_Parameter(BuiltInParameter.VIEWER_ANNOTATION_CROP_ACTIVE); if (crop != null && !crop.IsReadOnly) crop.Set(0);
 
-            var bolts = parts.OfType<FamilyInstance>().Where(Probe.IsBolt).ToList();
+            var bolts = parts.OfType<FamilyInstance>().Where(e => Probe.IsBolt(e) && !AnchorFamily.Is(e)).ToList();
             var chains = new List<Chain>(); int noRef = 0, hidden = 0;
+            try { Bases(doc, f, members, parts, chains); } catch (Exception ex) { Log.Write("Dimensions of a base: " + ex); }   // first: of equal chains the first one counts
             foreach (var part in parts.OfType<FamilyInstance>().Where(p => Probe.IsPlate(p) || p.Location is LocationCurve && !Probe.IsBolt(p) && !Probe.IsWeld(p)))
             {
                 var faces = GeoUtil.PlanarFaces(part); if (faces.Count == 0) continue;
@@ -218,7 +232,7 @@ namespace Ook.Steel.Core
             var rows = new Dictionary<(bool vertical, bool high), List<List<(double a, double b)>>>();
             foreach (var c in chains.GroupBy(c => c.Key).Select(g => g.First()).OrderBy(c => c.Rank).ThenBy(c => c.Spots.Last().At - c.Spots[0].At).ToList())
             {
-                bool high = c.Vertical ? c.Mid >= (f.X0 + f.X1) / 2 : c.Mid >= (f.Y0 + f.Y1) / 2;
+                bool high = c.High ?? (c.Vertical ? c.Mid >= (f.X0 + f.X1) / 2 : c.Mid >= (f.Y0 + f.Y1) / 2);
                 if (!rows.TryGetValue((c.Vertical, high), out var used)) rows[(c.Vertical, high)] = used = new List<List<(double, double)>>();
                 // chains that only meet at their ends stand in one row (Pavel 2026-12-25); a number written beyond the end needs its place
                 double touch = U.Ft(0.5), a = c.Spots[0].At, b = c.Spots.Last().At, first = c.Spots[1].At - a, last = b - c.Spots[c.Spots.Count - 2].At;
@@ -226,25 +240,139 @@ namespace Ook.Steel.Core
                 if (Beyond(f, c, last, true, text)) b += Room(last, text, f);
                 int k = 0; while (k < used.Count && used[k].Any(u => u.a < b - touch && a + touch < u.b)) k++;
                 if (k == used.Count) used.Add(new List<(double, double)>());
-                double off = FirstRow * f.Paper + k * pitch, at = c.Vertical ? high ? f.X1 + off : f.X0 - off : high ? f.Y1 + off : f.Y0 - off;
+                double off = FirstRow * f.Paper + k * pitch; var e = c.From ?? new[] { f.X0, f.X1, f.Y0, f.Y1 }; double at = c.Vertical ? high ? e[1] + off : e[0] - off : high ? e[3] + off : e[2] - off;
                 var line = c.Vertical ? Line.CreateBound(f.At(at, c.Spots[0].At), f.At(at, c.Spots.Last().At)) : Line.CreateBound(f.At(c.Spots[0].At, at), f.At(c.Spots.Last().At, at));
                 using (var st = new SubTransaction(doc))
                 {
                     st.Start();
                     try
                     {
-                        var refs = new ReferenceArray(); foreach (var s in c.Spots) refs.Append(s.Ref);
+                        var own = new List<Element>(); foreach (var s in c.Spots.Where(s => s.Ref == null)) own.Add(Mark(doc, f, s, c.Vertical)); if (own.Count > 0) doc.Regenerate(); int drawn = 0;
+                        var refs = new ReferenceArray(); foreach (var s in c.Spots) refs.Append(s.Ref ?? ((DetailCurve)own[drawn++]).GeometryCurve.Reference);
                         var d = doc.Create.NewDimension(f.V, line, refs, type); doc.Regenerate();
                         double got = d.NumberOfSegments > 0 ? d.Segments.Cast<DimensionSegment>().Sum(s => s.Value ?? 0) : d.Value ?? 0, want = c.Spots.Last().At - c.Spots[0].At;
                         if (Math.Abs(got - want) > U.Ft(1)) throw new OokException($"shows {U.F(U.Mm(got))} instead of {U.F(U.Mm(want))}: " + string.Join("; ", d.Segments.Cast<DimensionSegment>().Select(s => (s.Value.HasValue ? U.F(U.Mm(s.Value.Value)) : "null") + "/" + s.ValueString)));
                         Spread(d, c, f, text);
-                        st.Commit(); made.Add(d); used[k].Add((a, b)); done++;
+                        st.Commit(); made.Add(d); made.AddRange(own); used[k].Add((a, b)); done++;
                     }
                     catch (Exception ex) { st.RollBack(); Log.Write($"Dimension {c.Key} in '{f.V.Name}': {ex.Message}"); }
                 }
             }
             Made = done;
             Log.Write($"Dimensions in '{f.V.Name}': {done} of {chains.Select(c => c.Key).Distinct().Count()}");
+        }
+
+        // ---------- column bases ----------
+
+        /// <summary>Bases (Pavel 2027-01-01, his drawing of B4): one chain in each direction over everything that counts for setting out: grout, base plate (or the
+        /// angles of a post), anchors, faces of the column. In plan the chains stand below and at the right, the size of the column above and at the left. From
+        /// the side: the chain below, the thicknesses of grout and plate beside the picture.</summary>
+        static void Bases(Document doc, Frame f, List<Element> members, List<Element> parts, List<Chain> chains)
+        {
+            var left = parts.OfType<FamilyInstance>().Where(AnchorFamily.Is).ToList(); if (left.Count == 0) return;
+            var steel = parts.OfType<FamilyInstance>().Where(p => !Probe.IsBolt(p) && !Probe.IsWeld(p)).ToList(); var grouts = parts.Where(IsGrout).ToList();
+            foreach (var g in left.GroupBy(b => Dir(b.GetTransform().BasisZ)).ToList())
+            {
+                var z = g.First().GetTransform().BasisZ.Normalize(); var rest = g.ToList();
+                bool plan = GeoUtil.Parallel(z, f.Look, Exact), side = GeoUtil.Parallel(z, f.Y, Exact); if (!plan && !side) continue;
+                // the largest plate that anchors go through is the base plate; chair plates above it hold the same anchors
+                foreach (var plate in steel.Where(Probe.IsPlate).OrderByDescending(Spread2).ToList())
+                {
+                    var own = rest.Where(b => Goes(b, z, plate)).ToList(); if (own.Count == 0) continue;
+                    rest = rest.Except(own).ToList(); One(new List<Element> { plate }, own, RoundPlateFamily.Is(plate));
+                }
+                var angles = steel.Where(p => p.Location is LocationCurve && !Probe.IsPlate(p)).Select(p => (p, own: rest.Where(b => Goes(b, z, p)).ToList())).Where(x => x.own.Count > 0).ToList();
+                if (angles.Count > 0) One(angles.Select(x => (Element)x.p).ToList(), angles.SelectMany(x => x.own).Distinct().ToList(), false);
+
+                double Spread2(FamilyInstance p) { var (a, b) = GeoUtil.Extents(p, f.O, z, f.X, f.Look.CrossProduct(f.X)); var bb = p.get_BoundingBox(null); return plan ? (b[1] - a[1]) * (b[2] - a[2]) : bb == null ? 0 : (bb.Max.X - bb.Min.X) * (bb.Max.Y - bb.Min.Y); }
+
+                void One(List<Element> body, List<FamilyInstance> own, bool round)
+                {
+                    var (mn, mx) = All(body);
+                    var grout = grouts.FirstOrDefault(e => Near(All(new List<Element> { e }), (mn, mx), 30)); if (plan && grout != null && z.DotProduct(f.Look) > 0) return;   // from below: the grout hides the plate
+                    var col = members.FirstOrDefault(m => Section.AxisOf(m, out _, out _) is XYZ ax && GeoUtil.Parallel(ax.Normalize(), z, Exact) && Near(All(new List<Element> { m }), (mn, mx), 30));
+                    bool tube = col != null && !GeoUtil.FlatSides(col, z); var seen = own.Where(b => TopSeen(f, b, members)).ToList();
+                    double[] from = null;
+                    if (plan && !new FilteredElementCollector(doc, f.V.Id).OfCategory(BuiltInCategory.OST_Viewers).Any())
+                    {
+                        // no section marks round the picture: the chains may stand nearer to the base
+                        var (a, b) = All(body.Concat(new[] { grout, col }).Where(e => e != null).ToList()); double room = 5 * f.Paper;
+                        from = new[] { Math.Max(f.X0, a[1] - room), Math.Min(f.X1, b[1] + room), Math.Max(f.Y0, a[2] - room), Math.Min(f.Y1, b[2] + room) };
+                    }
+                    foreach (bool vertical in plan ? new[] { true, false } : new[] { false })
+                    {
+                        var a = vertical ? f.Y : f.X; int i = vertical ? 2 : 1, j = 3 - i; double mid = (mn[j] + mx[j]) / 2;
+                        var ends = Ends(body, a, i, j, round); if (ends == null) continue;                   // turned against the view
+                        var row = new List<Spot>(ends); if (grout != null && Ends(new List<Element> { grout }, a, i, j, round) is List<Spot> ge) row.AddRange(ge);
+                        foreach (var b in seen)
+                        {
+                            var p = ((LocationPoint)b.Location).Point; row.Add(new Spot { At = vertical ? f.Py(p) : f.Px(p), Ref = Centre(b, a), Across = vertical ? f.Px(p) : f.Py(p) });
+                        }
+                        // the steel and the anchors come before the column where both are at one place
+                        var faces = col == null ? null : Ends(new List<Element> { col }, a, i, j, tube); if (faces != null) row.AddRange(faces);
+                        row = Apart(row); if (row.Count > 1) chains.Add(new Chain { Spots = row, Vertical = vertical, Mid = mid, Rank = 0, High = vertical, From = from });
+                        if (plan && faces != null) chains.Add(new Chain { Spots = faces, Vertical = vertical, Mid = mid, Rank = 1, High = !vertical, From = from });
+                    }
+                    if (!side) return;
+                    // from the side: thickness of the plate and of the grout under it
+                    var high = body.Where(Probe.IsPlate).Concat(new[] { grout }).Where(e => e != null).SelectMany(e => Flat(e, f.Y, f.Py)).ToList();
+                    if (high.Count > 1) { var t = Apart(high); if (t.Count > 1) chains.Add(new Chain { Spots = t, Vertical = true, Mid = (mn[1] + mx[1]) / 2, Rank = 0, High = true }); }
+                }
+
+                // extents along the axis of the anchors, to the right and up on the drawing
+                (double[] mn, double[] mx) All(List<Element> es)
+                {
+                    var mn = new[] { 1e9, 1e9, 1e9 }; var mx = new[] { -1e9, -1e9, -1e9 };
+                    foreach (var e in es)
+                    {
+                        var (a, b) = GeoUtil.Extents(e, f.O, f.Look, f.X, f.Y); for (int i = 0; i < 3; i++) { mn[i] = Math.Min(mn[i], a[i]); mx[i] = Math.Max(mx[i], b[i]); }
+                    }
+                    return (mn, mx);
+                }
+                bool Near((double[] mn, double[] mx) a, (double[] mn, double[] mx) b, double mm) => Enumerable.Range(0, 3).All(i => a.mn[i] < b.mx[i] + U.Ft(mm) && b.mn[i] < a.mx[i] + U.Ft(mm));
+                List<Spot> Flat(Element e, XYZ a, Func<XYZ, double> at)
+                {
+                    var l = GeoUtil.PlanarFaces(e).Where(q => q.Ref != null && GeoUtil.Parallel(q.Normal, a, Exact)).Select(q => new Spot { At = at(q.Origin), Ref = q.Ref }).OrderBy(x => x.At).ToList();
+                    return l.Count < 2 ? new List<Spot>() : new List<Spot> { l[0], l[l.Count - 1] };
+                }
+                // both ends of a body along a: its outermost faces; of a round one the points where it is widest; null: it has no faces square to a there
+                List<Spot> Ends(List<Element> es, XYZ a, int i, int j, bool round)
+                {
+                    var (mn, mx) = All(es); double m = (mn[j] + mx[j]) / 2;
+                    if (round && GeoUtil.Cylinders(es[0], z) is var cyl && cyl.Count > 0)
+                    {
+                        double c = i == 2 ? f.Py(cyl[0].origin) : f.Px(cyl[0].origin); m = j == 2 ? f.Py(cyl[0].origin) : f.Px(cyl[0].origin);      // exact, the extents come from a polygon
+                        return new List<Spot> { new Spot { At = c - cyl[0].r, Across = m }, new Spot { At = c + cyl[0].r, Across = m } };
+                    }
+                    if (round) return new List<Spot> { new Spot { At = mn[i], Across = m }, new Spot { At = mx[i], Across = m } };
+                    var l = es.SelectMany(e => Flat(e, a, p => i == 2 ? f.Py(p) : f.Px(p))).OrderBy(x => x.At).ToList();
+                    return l.Count < 2 || Math.Abs(l[0].At - mn[i]) > U.Ft(0.5) || Math.Abs(l[l.Count - 1].At - mx[i]) > U.Ft(0.5) ? null : new List<Spot> { l[0], l[l.Count - 1] };
+                }
+            }
+        }
+        /// <summary>Revit puts only faces into one dimension that are truly parallel.</summary>
+        const double Exact = 0.9999999;
+        static bool IsGrout(Element e) => e is Floor fl && (e.Document.GetElement(fl.GetTypeId())?.Name ?? "").StartsWith("Grout", StringComparison.Ordinal) || e is DirectShape && e.Name == "Grout";
+
+        /// <summary>The nut of the anchor is seen: not cut away, and no beam or column before it.</summary>
+        static bool TopSeen(Frame f, FamilyInstance b, List<Element> members)
+        {
+            var o = ((LocationPoint)b.Location).Point + b.GetTransform().BasisZ.Normalize() * ((b.LookupParameter(AnchorFamily.Above)?.AsDouble() ?? U.Ft(20)) - U.Ft(2));
+            double depth = (o - f.V.Origin).DotProduct(f.Look); if (depth < -U.Ft(5)) return false; if (depth < U.Ft(2)) return true;
+            var ln = Line.CreateBound(o - f.Look * depth, o);
+            foreach (var s in members.SelectMany(GeoUtil.Solids))
+                try { if (s.IntersectWithCurve(ln, new SolidCurveIntersectionOptions()) is SolidCurveIntersection x && x.SegmentCount > 0) return false; } catch (Autodesk.Revit.Exceptions.ApplicationException) { }
+            return true;
+        }
+
+        /// <summary>Short thin line on the drawing that a dimension holds on to where the model offers nothing.</summary>
+        static DetailCurve Mark(Document doc, Frame f, Spot s, bool vertical)
+        {
+            double h = 1.5 * f.Paper; var deep = f.Look * (f.V.Origin - f.O).DotProduct(f.Look);
+            var a = vertical ? f.At(s.Across - h, s.At) : f.At(s.At, s.Across - h); var b = vertical ? f.At(s.Across + h, s.At) : f.At(s.At, s.Across + h);
+            var c = doc.Create.NewDetailCurve(f.V, Line.CreateBound(a + deep, b + deep));
+            try { if (Category.GetCategory(doc, BuiltInCategory.OST_CurvesThinLines)?.GetGraphicsStyle(GraphicsStyleType.Projection) is GraphicsStyle thin) c.LineStyle = thin; } catch (Exception ex) { Log.Write("Thin line: " + ex.Message); }
+            return c;
         }
 
         /// <summary>Beam end to the parallel face of the column, 1 to 60 mm: seen from the side of the beam.</summary>
@@ -275,7 +403,7 @@ namespace Ook.Steel.Core
             // the head stands beyond the package: on its side the bolt reaches grip + washer + head from the host face
             double T(string n) => FamilyService.TypeLength(b.Symbol, n) ?? 0; var z = b.GetTransform().BasisZ.Normalize();
             var (mn, mx) = GeoUtil.Extents(b, p, z, side, up); double want = grip + T("h") + T("k");
-            var way = Math.Abs(-mn[0] - want) <= Math.Abs(mx[0] - want) ? -z : z;
+            var way = AnchorFamily.Is(b) ? -z : Math.Abs(-mn[0] - want) <= Math.Abs(mx[0] - want) ? -z : z;
             foreach (var o in new[] { side, up, -side, -up })
             {
                 var q = p + o * r; var ln = Line.CreateBound(q - way * U.Ft(1), q + way * (Math.Max(grip, U.Ft(5)) + U.Ft(1)));
@@ -327,7 +455,10 @@ namespace Ook.Steel.Core
 
         static List<Spot> Apart(IEnumerable<Spot> all)
         {
-            var res = new List<Spot>(); foreach (var s in all.OrderBy(s => s.At)) if (res.Count == 0 || s.At - res[res.Count - 1].At > U.Ft(0.5)) res.Add(s);
+            var res = new List<Spot>();
+            foreach (var s in all.OrderBy(s => s.At))
+                if (res.Count == 0 || s.At - res[res.Count - 1].At > U.Ft(0.5)) res.Add(s);
+                else if (res[res.Count - 1].Ref == null && s.Ref != null) res[res.Count - 1] = s;      // a place of the model goes before a drawn mark
             return res;
         }
 
@@ -362,7 +493,7 @@ namespace Ook.Steel.Core
                         if (sides.Count < 2) continue;
                         var row = new List<Spot> { sides[0], sides.Last() }; double size = row[1].At - row[0].At, whole = vertical ? mx[2] - mn[2] : mx[1] - mn[1];
                         // a cope or a turned section: these faces are not the outside of the section
-                        if (size < U.Ft(20) || Math.Abs(size - whole) > U.Ft(1) || !seen.Add(m.GetTypeId() + "|" + Math.Round(U.Mm(size)))) continue;
+                        if (size < U.Ft(20) || Math.Abs(size - whole) > U.Ft(1) || !seen.Add(m.GetTypeId() + (vertical ? "|v" : "|h") + Math.Round(U.Mm(size)))) continue;
                         chains.Add(new Chain { Spots = row, Vertical = vertical, Rank = 1, Mid = vertical ? (mn[1] + mx[1]) / 2 + ox : (mn[2] + mx[2]) / 2 + oy });
                     }
                 }
