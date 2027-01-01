@@ -97,9 +97,11 @@ namespace Ook.Steel.ColumnBase
         static IEnumerable<(Element e, double z, List<XYZ> loop)> Tops(Document doc, XYZ min, XYZ max, ElementId but)
         {
             var cats = new[] { BuiltInCategory.OST_StructuralFoundation, BuiltInCategory.OST_Floors, BuiltInCategory.OST_Walls, BuiltInCategory.OST_StructuralColumns, BuiltInCategory.OST_StructuralFraming };
+            var ours = new HashSet<ElementId>(ConnectionStore.All(doc).SelectMany(r => r.Parts));   // the grout of a base is a floor too, but no concrete to stand on
+            bool Grout(Element e) => e is Floor && (ours.Contains(e.Id) || (doc.GetElement(e.GetTypeId())?.Name ?? "").StartsWith("Grout ", StringComparison.Ordinal));
             foreach (var e in new FilteredElementCollector(doc).WherePasses(new ElementMulticategoryFilter(cats)).WhereElementIsNotElementType().WherePasses(new BoundingBoxIntersectsFilter(new Outline(min, max))).ToList())
             {
-                if (!IsConcrete(e, but) || e.DemolishedPhaseId != ElementId.InvalidElementId) continue;
+                if (!IsConcrete(e, but) || Grout(e) || e.DemolishedPhaseId != ElementId.InvalidElementId) continue;
                 List<FaceInfo> faces; try { faces = GeoUtil.PlanarFaces(e); } catch (Exception ex) { Log.Write($"Concrete {Ids.Value(e.Id)}: {ex.Message}"); continue; }
                 foreach (var f in faces.Where(f => f.Normal.Z > 0.9999 && f.Origin.Z >= min.Z && f.Origin.Z <= max.Z))
                 {

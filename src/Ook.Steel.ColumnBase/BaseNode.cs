@@ -79,7 +79,7 @@ namespace Ook.Steel.ColumnBase
         public void Restore(Document doc, ConnectionRecord rec) => ColumnBottom.Restore(doc, rec);
 
         // ---------------- grout ----------------
-        /// <summary>Grout under the base plate: a solid of its own (generic model, material "Grout"), open round the anchors and the shear key. It is no steel part.</summary>
+        /// <summary>Grout under the base plate: a floor of a type "Grout 50" (Pavel 2027-01-01), open round the anchors and the shear key. It is no steel part.</summary>
         static Element Grout(Document doc, BaseCtx c, Builder b, Layout l)
         {
             var look = new SolidOptions(Material(doc), ElementId.InvalidElementId);
@@ -97,8 +97,31 @@ namespace Ook.Steel.ColumnBase
             if (l.Plates.Any(q => q.Id == "key0")) { double k = b.P.D("keyw") / 2 + b.Kr + 1; holes.Add(Box(-k, k, -k, k)); }
             foreach (var h in holes)
                 try { s = Native.Keep(BooleanOperationsUtils.ExecuteBooleanOperation(s, h, BooleanOperationsType.Difference)) ?? s; } catch (Exception ex) { Log.Write("Grout hole: " + ex.Message); }
+            using (var st = new SubTransaction(doc))
+                try { st.Start(); var f = GroutFloor(doc, c, s, l.GroutT); st.Commit(); return f; }
+                catch (Exception ex) { Log.Write("Grout as a floor: " + ex.Message); if (st.HasStarted() && !st.HasEnded()) st.RollBack(); }
             var ds = DirectShape.CreateElement(doc, new ElementId(BuiltInCategory.OST_GenericModel)); ds.ApplicationId = "Ook Steel"; ds.Name = "Grout";
             ds.SetShape(new List<GeometryObject> { s }); return ds;
+        }
+        /// <summary>The grout as a floor: its outline and openings are the edges of the top of the solid.</summary>
+        static Floor GroutFloor(Document doc, BaseCtx c, Solid s, double t)
+        {
+            var loops = s.Faces.OfType<PlanarFace>().Where(f => f.FaceNormal.Z > 0.999).SelectMany(f => f.GetEdgesAsCurveLoops()).ToList(); double top = c.O.Z + U.Ft(t); var level = Place.LevelFor(doc, c.Column, c.O);
+            var fl = Floor.Create(doc, loops, GroutType(doc, t), level.Id); doc.Regenerate(); var off = fl.get_Parameter(BuiltInParameter.FLOOR_HEIGHTABOVELEVEL_PARAM);
+            double At() => fl.get_BoundingBox(null)?.Max.Z ?? throw new OokException("no geometry");
+            off.Set(off.AsDouble() + top - At()); foreach (var k in new[] { BuiltInParameter.WALL_ATTR_ROOM_BOUNDING, BuiltInParameter.FLOOR_PARAM_IS_STRUCTURAL }) if (fl.get_Parameter(k) is Parameter q && !q.IsReadOnly) q.Set(0); doc.Regenerate();
+            double vol = GeoUtil.Solids(fl).Sum(x => x.Volume); if (Math.Abs(U.Mm(At() - top)) > 0.1 || Math.Abs(vol - s.Volume) > 0.01 * s.Volume) throw new OokException($"top {U.F(U.Mm(At() - top))} mm off, volume {vol / s.Volume:0.000} of the right one");
+            return fl;
+        }
+        /// <summary>Floor type "Grout 50": one layer of this thickness. The texts of the type it is copied from do not belong to it.</summary>
+        static ElementId GroutType(Document doc, double t)
+        {
+            string name = "Grout " + U.F(t); var all = new FilteredElementCollector(doc).OfClass(typeof(FloorType)).Cast<FloorType>().Where(x => !x.IsFoundationSlab && x.GetCompoundStructure() != null).ToList();
+            bool Fits(FloorType x) => x.Name.StartsWith(name, StringComparison.Ordinal) && Math.Abs(U.Mm(x.GetCompoundStructure().GetWidth()) - t) < 0.01; if (all.FirstOrDefault(Fits) is FloorType old) return old.Id;
+            if (all.Count == 0) throw new OokException("the project has no floor type"); string free = name; for (int i = 2; all.Any(x => x.Name == free); i++) free = name + " (" + i + ")";
+            var type = (FloorType)all[0].Duplicate(free); type.SetCompoundStructure(CompoundStructure.CreateSingleLayerCompoundStructure(MaterialFunctionAssignment.Structure, U.Ft(t), Material(doc)));
+            foreach (Parameter q in type.Parameters) if (q.StorageType == StorageType.String && !q.IsReadOnly && !string.IsNullOrEmpty(q.AsString()) && q.Id != new ElementId(BuiltInParameter.ALL_MODEL_TYPE_NAME) && q.Id != new ElementId(BuiltInParameter.SYMBOL_NAME_PARAM)) try { q.Set(""); } catch (Exception ex) { Log.Write("Grout type: " + ex.Message); }
+            Log.Write("Created floor type " + free); return type.Id;
         }
         static ElementId Material(Document doc)
         {

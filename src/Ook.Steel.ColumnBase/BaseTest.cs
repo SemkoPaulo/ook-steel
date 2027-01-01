@@ -103,6 +103,7 @@ namespace Ook.Steel.ColumnBase
                 void Place(string stage)
                 {
                     var l = BaseRules.Of(code, c, rec.Params).Make(); if (l.Bottom is double z && Math.Abs(U.Mm(ColumnBottom.Level(col) - c.O.Z) - z) > 0.5) errs.Add(stage + ": lower end at the wrong level");
+                    if (rec.Params.B("grout") && !rec.Parts.Any(i => d.GetElement(i) is Autodesk.Revit.DB.Floor)) errs.Add(stage + ": the grout is no floor");
                     if (top is double old && Math.Abs(U.Mm(c.Concrete.get_BoundingBox(null).Max.Z - old)) > 0.1) errs.Add(stage + ": the concrete has moved");
                     if (Volume(col) > vol + 1e-6 && !(c.Leans && code == "V1")) errs.Add(stage + ": the column has grown");
                 }

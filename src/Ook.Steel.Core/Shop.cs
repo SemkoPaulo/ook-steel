@@ -307,6 +307,8 @@ namespace Ook.Steel.Core
             return col.WherePasses(new ElementIntersectsSolidFilter(s)).Where(e => e.ViewSpecific == false).ToList();
         }
 
+        /// <summary>Grout under a base plate: a floor since 1 Jan 2027 (Pavel), a shape of its own before and where the project has no floor type. It is no steel part.</summary>
+        public static bool IsGrout(Element e) => e is Floor || e is DirectShape;
         public static bool IsBolt(Element e) => FamilyService.IsBolt((e as FamilyInstance)?.Symbol?.FamilyName);
         public static bool IsWeld(Element e) => (e as FamilyInstance)?.Symbol?.FamilyName is string n && (n == FamilyService.WeldName || WeldButtFamily.IsButt(n));
         /// <summary>Round weld round a tube: a family of its own, with Leg and Length like the straight fillet weld.</summary>
@@ -527,7 +529,7 @@ namespace Ook.Steel.Core
 
             var cage = new HashSet<ElementId>(ConnectionStore.Split(rec.State.S(CageKey)));
             int nLoose = 0, nSite = 0; var perMark = new Dictionary<string, int>();
-            foreach (var e in parts.Where(e => !(e is DirectShape)))   // grout is no steel
+            foreach (var e in parts.Where(e => !Probe.IsGrout(e)))   // grout is no steel
             {
                 string v;
                 // anchors and their cage go to the concrete work, long before the steel
